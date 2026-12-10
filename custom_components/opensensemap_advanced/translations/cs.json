@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Vítejte v openSenseMap Advanced",
-        "description": "Vyberte, jak chcete nakonfigurovat svou openSenseMap stanici (senseBox):\n\n• **Režim Pull (Monitor):** Pravidelně načítá environmentální měření z vaší stanice a vytváří entitiy senzorů v Home Assistant.\n• **Režim Push (Exporter):** Odesílá stavy místních Home Assistant senzorů přímo do openSenseMap.\n\n*Tip: ID své Boxu najdete v URL stránky stanice na [openSenseMap]({opensensemap_url}) (např. alfanumerický řetězec na konci URL).*\n\nPotřebujete pomoc nebo chcete nahlásit problém? Navštivte [openSenseMap Advanced repository]({repo_url}).",
+        "description": "Vyberte, jak chcete nakonfigurovat svou openSenseMap stanici (senseBox):\n\n• **Režim Pull (Monitor):** Pravidelně načítá environmentální měření z vaší stanice a vytváří entitiy senzorů v Home Assistant.\n• **Režim Push (Exporter):** Sdílej environmentální měření ze svých senzorů Home Assistant přímo s openSenseMap.\n\n*Tip: ID své Boxu najdete v URL stránky stanice na [openSenseMap]({opensensemap_url}) (např. alfanumerický řetězec na konci URL).*\n\nPotřebujete pomoc nebo chcete nahlásit problém? Navštivte [openSenseMap Advanced repository]({repo_url}).",
         "data": {
           "station_id": "Stanice (v okolí, ID nebo URL)",
           "pull_enabled": "Povolit režim Pull (Monitorování)",
@@ -88,6 +88,24 @@
       },
       "station_status": {
         "name": "Stav stanice"
+      },
+      "exposure": {
+        "name": "Umístění",
+        "state": {
+          "indoor": "Uvnitř",
+          "outdoor": "Venku",
+          "mobile": "Mobilní",
+          "unknown": "Neznámé"
+        }
+      },
+      "created_at": {
+        "name": "Vytvořeno"
+      },
+      "elevation": {
+        "name": "Nadmořská výška"
+      },
+      "description": {
+        "name": "Popis"
       }
     }
   }

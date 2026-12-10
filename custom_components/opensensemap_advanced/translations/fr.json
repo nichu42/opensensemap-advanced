@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Bienvenue sur openSenseMap Advanced",
-        "description": "Choisissez comment configurer votre station openSenseMap (senseBox) :\n\n• **Mode Pull (Moniteur) :** Récupère périodiquement les mesures environnementales de votre station et crée des entités de capteur dans Home Assistant.\n• **Mode Push (Exportateur) :** Envoie les états des capteurs locaux de Home Assistant directement vers openSenseMap.\n\n*Astuce : vous pouvez trouver votre Box ID dans l'URL de la page de votre station sur [openSenseMap]({opensensemap_url}) (par exemple, la chaîne alphanumérique à la fin de l'URL).*\n\nBesoin d'aide ou vous souhaitez signaler un problème ? Visitez le [dépôt openSenseMap Advanced]({repo_url}).",
+        "description": "Choisissez comment configurer votre station openSenseMap (senseBox) :\n\n• **Mode Pull (Moniteur) :** Récupère périodiquement les mesures environnementales de votre station et crée des entités de capteur dans Home Assistant.\n• **Mode Push (Exportateur) :** Partage les mesures environnementales de tes capteurs Home Assistant directement avec openSenseMap.\n\n*Astuce : vous pouvez trouver votre Box ID dans l'URL de la page de votre station sur [openSenseMap]({opensensemap_url}) (par exemple, la chaîne alphanumérique à la fin de l'URL).*\n\nBesoin d'aide ou vous souhaitez signaler un problème ? Visitez le [dépôt openSenseMap Advanced]({repo_url}).",
         "data": {
           "station_id": "Station (à proximité, ID ou URL)",
           "pull_enabled": "Activer le mode Pull (Moniteur)",
@@ -88,6 +88,24 @@
       },
       "station_status": {
         "name": "Statut de la station"
+      },
+      "exposure": {
+        "name": "Exposition",
+        "state": {
+          "indoor": "Intérieur",
+          "outdoor": "Extérieur",
+          "mobile": "Mobile",
+          "unknown": "Inconnu"
+        }
+      },
+      "created_at": {
+        "name": "Créée le"
+      },
+      "elevation": {
+        "name": "Altitude"
+      },
+      "description": {
+        "name": "Description"
       }
     }
   }

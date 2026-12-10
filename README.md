@@ -43,7 +43,7 @@ Home Assistant includes an official [`opensensemap`](https://www.home-assistant.
    * Opt-in to retain the last known valid sensor values during temporary openSenseMap API or network outages (including timeouts and HTTP `5xx`/`429` responses), so your dashboards and automations don't drop to `unavailable`.
 
 5. **📤 Sensor Data Upload (Exporter / Push Mode)**
-   * Bridge your local Home Assistant sensors (Zigbee, ESPHome, RTL_433, templates, etc.) directly to openSenseMap using a guided dropdown wizard. Updates are batched locally and sent in a single consolidated HTTP POST request, with a configurable Minimum Push Interval (default `60` seconds) to be polite to the public API.
+   * Contribute to openSenseMap using your own Home Assistant environmental sensors (Zigbee, ESPHome, RTL_433, templates, etc.) — no senseBox hardware required. Updates are batched locally and sent in a single consolidated HTTP POST request, with a configurable Minimum Push Interval (default `60` seconds) to be polite to the public API.
 
 6. **🌫️ Local Air Quality Index (AQI) Sensor**
    * Automatically computes an **AQI virtual sensor** from your station's PM2.5/PM10 readings — no extra API calls, calculated locally on every update (InstantCast, worst of both pollutants).

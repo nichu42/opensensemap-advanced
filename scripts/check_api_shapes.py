@@ -169,19 +169,20 @@ def check_opensensemap() -> None:
     except ValueError as e:
         check("invalid station returns 404", "404" in str(e), str(e))
 
-    # Geolocation discovery: GET /boxes?near=lat,lon&maxDistance=25000&minimal=true&limit=20
+    # Geolocation discovery: GET /boxes?near=lat,lon&maxDistance=25000&limit=20
     print("== openSenseMap (nearby station discovery shape) ==")
-    nearby = get_osm("/boxes?near=51.9607,7.6261&maxDistance=25000&minimal=true&limit=20")
+    nearby = get_osm("/boxes?near=51.9607,7.6261&maxDistance=25000&limit=20")
     check("nearby response is a non-empty list", isinstance(nearby, list) and len(nearby) > 0,
           f"got {type(nearby).__name__} len={len(nearby) if isinstance(nearby, list) else 'n/a'}")
     if isinstance(nearby, list) and nearby:
         b0 = nearby[0]
-        check("nearby box has id/name/latitude/longitude",
+        check("nearby box has id/name/latitude/longitude/updatedAt",
               isinstance(b0, dict)
               and ("id" in b0 or "_id" in b0)
               and isinstance(b0.get("name"), str)
               and isinstance(b0.get("latitude"), (int, float))
-              and isinstance(b0.get("longitude"), (int, float)),
+              and isinstance(b0.get("longitude"), (int, float))
+              and isinstance(b0.get("updatedAt"), str),
               f"keys={sorted(b0.keys()) if isinstance(b0, dict) else b0!r}")
 
     # Push exporter: POST /boxes/{id}/data must still exist. Without a valid

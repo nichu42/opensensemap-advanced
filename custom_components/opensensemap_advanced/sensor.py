@@ -31,6 +31,7 @@ from homeassistant.const import (
     LIGHT_LUX,
     PERCENTAGE,
     EntityCategory,
+    UnitOfLength,
     UnitOfPressure,
     UnitOfSpeed,
     UnitOfTemperature,
@@ -169,9 +170,18 @@ async def async_setup_entry(
 
     # Add diagnostic sensors (all fed from coordinator.data, zero extra API calls):
     # - Station status (enabled by default; exposes all station metadata as attributes)
+    # - Exposure, Created, Elevation, Description (only created when present on the station)
     # - Last measurement (enabled by default; updates only when the station publishes new data)
     # - Last successful update (disabled by default; for troubleshooting polling/connectivity)
     entities.append(OpenSenseMapStationStatusSensor(coordinator))
+    if coordinator.data.exposure:
+        entities.append(OpenSenseMapExposureSensor(coordinator))
+    if coordinator.data.created_at is not None:
+        entities.append(OpenSenseMapCreatedAtSensor(coordinator))
+    if coordinator.data.elevation is not None:
+        entities.append(OpenSenseMapElevationSensor(coordinator))
+    if coordinator.data.description:
+        entities.append(OpenSenseMapDescriptionSensor(coordinator))
     entities.append(OpenSenseMapLastMeasurementSensor(coordinator))
     entities.append(OpenSenseMapLastUpdateSensor(coordinator))
 
@@ -340,6 +350,139 @@ class OpenSenseMapStationStatusSensor(
         if data.created_at is not None:
             attrs["created_at"] = data.created_at
         return attrs
+
+    @property
+    @override
+    def device_info(self) -> DeviceInfo:
+        """Return device details linking the sensor to the station device."""
+        return _station_device_info(self.coordinator)
+
+
+class OpenSenseMapExposureSensor(
+    CoordinatorEntity[OpenSenseMapCoordinator], SensorEntity
+):
+    """Diagnostic sensor showing station exposure (outdoor/indoor/mobile)."""
+
+    _attr_attribution = "Data provided by openSenseMap"
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["indoor", "outdoor", "mobile", "unknown"]
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "exposure"
+
+    def __init__(self, coordinator: OpenSenseMapCoordinator) -> None:
+        """Initialize the exposure diagnostic sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"opensensemap_exposure_{coordinator.station_id}"
+
+    @property
+    @override
+    def native_value(self) -> str | None:
+        """Return the station exposure value."""
+        val = (self.coordinator.data.exposure or "").lower().strip()
+        return val if val in self._attr_options else ("unknown" if val else None)
+
+    @property
+    @override
+    def device_info(self) -> DeviceInfo:
+        """Return device details linking the sensor to the station device."""
+        return _station_device_info(self.coordinator)
+
+
+class OpenSenseMapCreatedAtSensor(
+    CoordinatorEntity[OpenSenseMapCoordinator], SensorEntity
+):
+    """Diagnostic sensor showing when the senseBox was registered on openSenseMap."""
+
+    _attr_attribution = "Data provided by openSenseMap"
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "created_at"
+
+    def __init__(self, coordinator: OpenSenseMapCoordinator) -> None:
+        """Initialize the creation timestamp diagnostic sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"opensensemap_created_at_{coordinator.station_id}"
+
+    @property
+    @override
+    def native_value(self) -> datetime | None:
+        """Return the station creation timestamp."""
+        return self.coordinator.data.created_at
+
+    @property
+    @override
+    def device_info(self) -> DeviceInfo:
+        """Return device details linking the sensor to the station device."""
+        return _station_device_info(self.coordinator)
+
+
+class OpenSenseMapElevationSensor(
+    CoordinatorEntity[OpenSenseMapCoordinator], SensorEntity
+):
+    """Diagnostic sensor showing station elevation in metres."""
+
+    _attr_attribution = "Data provided by openSenseMap"
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.DISTANCE
+    _attr_native_unit_of_measurement = UnitOfLength.METERS
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "elevation"
+
+    def __init__(self, coordinator: OpenSenseMapCoordinator) -> None:
+        """Initialize the elevation diagnostic sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"opensensemap_elevation_{coordinator.station_id}"
+
+    @property
+    @override
+    def native_value(self) -> float | None:
+        """Return the station elevation in metres."""
+        return self.coordinator.data.elevation
+
+    @property
+    @override
+    def device_info(self) -> DeviceInfo:
+        """Return device details linking the sensor to the station device."""
+        return _station_device_info(self.coordinator)
+
+
+class OpenSenseMapDescriptionSensor(
+    CoordinatorEntity[OpenSenseMapCoordinator], SensorEntity
+):
+    """Diagnostic sensor showing the station's description from openSenseMap."""
+
+    _attr_attribution = "Data provided by openSenseMap"
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "description"
+
+    def __init__(self, coordinator: OpenSenseMapCoordinator) -> None:
+        """Initialize the description diagnostic sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"opensensemap_description_{coordinator.station_id}"
+
+    @property
+    @override
+    def native_value(self) -> str | None:
+        """Return the station description (truncated to HA's 255-char state limit)."""
+        desc = self.coordinator.data.description
+        if not desc:
+            return None
+        cleaned = " ".join(desc.split())
+        if len(cleaned) <= 255:
+            return cleaned
+        return f"{cleaned[:252]}..."
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Include the untruncated description when longer than 255 characters."""
+        desc = self.coordinator.data.description
+        if desc and len(" ".join(desc.split())) > 255:
+            return {"full_description": desc}
+        return {}
 
     @property
     @override

@@ -85,6 +85,9 @@ def _install_ha_stubs() -> None:
         MILES_PER_HOUR = "mph"
         KNOTS = "kn"
 
+    class UnitOfLength:
+        METERS = "m"
+
     class Platform:
         SENSOR = "sensor"
 
@@ -94,6 +97,7 @@ def _install_ha_stubs() -> None:
     const.UnitOfTemperature = UnitOfTemperature  # type: ignore[attr-defined]
     const.UnitOfPressure = UnitOfPressure  # type: ignore[attr-defined]
     const.UnitOfSpeed = UnitOfSpeed  # type: ignore[attr-defined]
+    const.UnitOfLength = UnitOfLength  # type: ignore[attr-defined]
     const.Platform = Platform  # type: ignore[attr-defined]
     const.EntityCategory = EntityCategory  # type: ignore[attr-defined]
 
@@ -112,6 +116,8 @@ def _install_ha_stubs() -> None:
         WIND_SPEED = "wind_speed"
         AQI = "aqi"
         TIMESTAMP = "timestamp"
+        ENUM = "enum"
+        DISTANCE = "distance"
 
     class SensorStateClass:
         MEASUREMENT = "measurement"
@@ -195,6 +201,10 @@ from custom_components.opensensemap_advanced.coordinator import (  # noqa: E402
     OpenSenseMapStationData,
 )
 from custom_components.opensensemap_advanced.sensor import (  # noqa: E402
+    OpenSenseMapCreatedAtSensor,
+    OpenSenseMapDescriptionSensor,
+    OpenSenseMapElevationSensor,
+    OpenSenseMapExposureSensor,
     OpenSenseMapLastMeasurementSensor,
     OpenSenseMapLastUpdateSensor,
     OpenSenseMapStationStatusSensor,
@@ -292,15 +302,23 @@ class TestNearbyDiscovery(unittest.TestCase):
         self.assertAlmostEqual(dist, 1.36, delta=0.1)
 
     def test_format_nearby_options_sorted_by_distance(self) -> None:
+        ref_now = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
+        recent_ts = "2026-12-09T10:00:00.000Z"
+        stale_ts = "2022-03-30T11:25:43.951Z"
         boxes = [
-            {"id": "far000000000000000000001", "name": "Far Box", "exposure": "outdoor", "latitude": 52.05, "longitude": 7.70},
-            {"id": "near00000000000000000001", "name": "Near Box", "exposure": "outdoor", "latitude": 51.961, "longitude": 7.63},
-            {"id": "near00000000000000000001", "name": "Near Box", "exposure": "outdoor", "latitude": 51.961, "longitude": 7.63},
-            {"id": "skip00000000000000000001", "name": "Already Added", "exposure": "outdoor", "latitude": 51.9607, "longitude": 7.6261},
-            {"id": "bad000000000000000000001", "name": "", "exposure": "outdoor", "latitude": 51.96, "longitude": 7.62},
+            {"id": "far000000000000000000001", "name": "Far Box", "exposure": "outdoor", "latitude": 52.05, "longitude": 7.70, "updatedAt": recent_ts},
+            {"id": "near00000000000000000001", "name": "Near Box", "exposure": "outdoor", "latitude": 51.961, "longitude": 7.63, "updatedAt": recent_ts},
+            {"id": "near00000000000000000001", "name": "Near Box", "exposure": "outdoor", "latitude": 51.961, "longitude": 7.63, "updatedAt": recent_ts},
+            {"id": "dead00000000000000000001", "name": "Abandoned Box", "exposure": "outdoor", "latitude": 51.9607, "longitude": 7.6261, "updatedAt": stale_ts},
+            {"id": "skip00000000000000000001", "name": "Already Added", "exposure": "outdoor", "latitude": 51.9607, "longitude": 7.6261, "updatedAt": recent_ts},
+            {"id": "bad000000000000000000001", "name": "", "exposure": "outdoor", "latitude": 51.96, "longitude": 7.62, "updatedAt": recent_ts},
         ]
         opts = _format_nearby_options(
-            boxes, 51.9607, 7.6261, exclude_ids={"skip00000000000000000001"}
+            boxes,
+            51.9607,
+            7.6261,
+            exclude_ids={"skip00000000000000000001"},
+            now=ref_now,
         )
         self.assertEqual(len(opts), 2)
         self.assertEqual(opts[0]["value"], "near00000000000000000001")
@@ -402,6 +420,15 @@ class TestTimestampDiagnosticSensors(unittest.TestCase):
         self.assertEqual(attrs["grouptag"], ["berlin"])
         self.assertEqual(attrs["sensor_count"], 1)
         self.assertEqual(status_sensor.device_info["serial_number"], station.station_id)
+
+        self.assertEqual(OpenSenseMapExposureSensor(coord).native_value, "outdoor")  # type: ignore[arg-type]
+        self.assertEqual(OpenSenseMapCreatedAtSensor(coord).native_value, created)  # type: ignore[arg-type]
+        self.assertEqual(OpenSenseMapElevationSensor(coord).native_value, 48.5)  # type: ignore[arg-type]
+
+        station.description = "A" * 300
+        desc_sensor = OpenSenseMapDescriptionSensor(coord)  # type: ignore[arg-type]
+        self.assertEqual(len(desc_sensor.native_value or ""), 255)
+        self.assertEqual(desc_sensor.extra_state_attributes["full_description"], "A" * 300)
 
 
 class TestManifestAndTranslations(unittest.TestCase):

@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 import json
 import math
 import re
@@ -57,6 +58,7 @@ NEARBY_RADII_METERS = (5000, 25000)
 NEARBY_API_LIMIT = 20  # Maximum accepted by openSenseMap /boxes endpoint (25+ returns 422)
 NEARBY_MIN_RESULTS = 5
 NEARBY_MAX_RESULTS = 20
+NEARBY_MAX_AGE_DAYS = 30
 
 
 def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -73,14 +75,34 @@ def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * radius_km * math.asin(min(1.0, math.sqrt(a)))
 
 
+def _parse_iso_utc(raw: Any) -> datetime | None:
+    """Parse an ISO-8601 timestamp (including trailing 'Z') into a UTC datetime."""
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
 def _format_nearby_options(
     boxes: list[dict[str, Any]],
     home_lat: float,
     home_lon: float,
     exclude_ids: set[str] | None = None,
+    max_age_days: int | None = NEARBY_MAX_AGE_DAYS,
+    now: datetime | None = None,
 ) -> list[selector.SelectOptionDict]:
-    """Deduplicate, filter, sort nearby openSenseMap boxes by distance, and build dropdown options."""
+    """Deduplicate, filter to active boxes, sort by distance, and build dropdown options."""
     excluded = exclude_ids or set()
+    cutoff = (
+        (now or datetime.now(timezone.utc)) - timedelta(days=max_age_days)
+        if max_age_days is not None
+        else None
+    )
     seen: set[str] = set()
     ranked: list[tuple[float, str, str, str | None]] = []
     for box in boxes:
@@ -96,6 +118,10 @@ def _format_nearby_options(
             or not name.strip()
         ):
             continue
+        if cutoff is not None:
+            updated_at = _parse_iso_utc(box.get("updatedAt") or box.get("lastMeasurementAt"))
+            if updated_at is None or updated_at < cutoff:
+                continue
         seen.add(box_id)
         if isinstance(lat, (int, float)) and isinstance(lon, (int, float)):
             dist_km = _haversine_km(home_lat, home_lon, float(lat), float(lon))
@@ -246,7 +272,7 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
         for radius in NEARBY_RADII_METERS:
             url = (
                 f"https://api.opensensemap.org/boxes"
-                f"?near={lat},{lon}&maxDistance={radius}&minimal=true&limit={NEARBY_API_LIMIT}"
+                f"?near={lat},{lon}&maxDistance={radius}&limit={NEARBY_API_LIMIT}"
             )
             try:
                 async with session.get(

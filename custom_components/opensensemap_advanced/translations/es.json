@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Bienvenido a openSenseMap Advanced",
-        "description": "Elige cómo quieres configurar tu estación de openSenseMap (senseBox):\n\n• **Modo Pull (Monitor):** Obtiene periódicamente mediciones ambientales de tu estación y crea entidades de sensor en Home Assistant.\n• **Modo Push (Exportador):** Envía los estados de los sensores locales de Home Assistant directamente a openSenseMap.\n\n*Consejo: Puedes encontrar tu Box ID en la URL de la página de tu estación en [openSenseMap]({opensensemap_url}) (por ejemplo, la cadena alfanumérica al final de la URL).*\n\n¿Necesitas ayuda o quieres reportar un problema? Visita el [repositorio de openSenseMap Advanced]({repo_url}).",
+        "description": "Elige cómo quieres configurar tu estación de openSenseMap (senseBox):\n\n• **Modo Pull (Monitor):** Obtiene periódicamente mediciones ambientales de tu estación y crea entidades de sensor en Home Assistant.\n• **Modo Push (Exportador):** Comparte mediciones ambientales de tus sensores de Home Assistant directamente con openSenseMap.\n\n*Consejo: Puedes encontrar tu Box ID en la URL de la página de tu estación en [openSenseMap]({opensensemap_url}) (por ejemplo, la cadena alfanumérica al final de la URL).*\n\n¿Necesitas ayuda o quieres reportar un problema? Visita el [repositorio de openSenseMap Advanced]({repo_url}).",
         "data": {
           "station_id": "Estación (cercana, ID o URL)",
           "pull_enabled": "Activar Modo Pull (Monitoreo)",
@@ -88,6 +88,24 @@
       },
       "station_status": {
         "name": "Estado de la estación"
+      },
+      "exposure": {
+        "name": "Ubicación",
+        "state": {
+          "indoor": "Interior",
+          "outdoor": "Exterior",
+          "mobile": "Móvil",
+          "unknown": "Desconocido"
+        }
+      },
+      "created_at": {
+        "name": "Creada el"
+      },
+      "elevation": {
+        "name": "Altitud"
+      },
+      "description": {
+        "name": "Descripción"
       }
     }
   }
