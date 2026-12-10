@@ -1,0 +1,21 @@
+name: Unit tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Compile check
+        run: python3 -m py_compile custom_components/opensensemap_advanced/*.py scripts/check_api_shapes.py tests/*.py
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v

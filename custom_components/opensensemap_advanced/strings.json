@@ -4,7 +4,6 @@
       "user": {
         "title": "Welcome to openSenseMap Advanced",
         "description": "Choose how you want to configure your openSenseMap station (senseBox):\n\n• **Pull Mode (Monitor):** Periodically fetch environmental measurements from your station and create sensor entities in Home Assistant.\n• **Push Mode (Exporter):** Send local Home Assistant sensor states directly to your openSenseMap Box.\n\n*Tip: You can find your Box ID in the URL of your station's page on [openSenseMap](https://opensensemap.org) (e.g. the alphanumeric string at the end of the URL).*\n\nNeed help or want to report an issue? Visit the [openSenseMap Advanced repository](https://github.com/nichu42/opensensemap-advanced).",
-
         "data": {
           "station_id": "Station ID (senseBox ID)",
           "pull_enabled": "Enable Pull Mode (Monitor)",
@@ -13,7 +12,7 @@
       },
       "push_api_key": {
         "title": "Configure Push API Key",
-        "description": "To upload measurements, you need an openSenseMap account and a registered senseBox:\n\n1. Register an account at [opensensemap.org/account/register](https://opensensemap.org/account/register).\n2. Register a new senseBox in your dashboard.\n3. Under **Hardware**, select your model. **To upload generic Home Assistant sensors** (like Zigbee or ESPHome), choose **Manual configuration** and manually define the sensors you want to export (e.g. title 'Temperatur', unit '°C').\n4. Copy the API Key from your openSenseMap profile and paste it below:",
+        "description": "To upload measurements, you need an openSenseMap account and a registered senseBox:\n\n1. Register an account at [opensensemap.org/account/register](https://opensensemap.org/account/register).\n2. Register a new senseBox in your dashboard.\n3. Under **Hardware**, select your model. **To upload generic Home Assistant sensors** (like Zigbee or ESPHome), choose **Manual configuration** and manually define the sensors you want to export (e.g. title 'Temperature', unit '°C').\n4. Copy the API Key from your openSenseMap profile and paste it below:",
         "data": {
           "api_key": "openSenseMap API Key"
         }
@@ -30,7 +29,9 @@
         "description": "Set the interval for pulling measurements and whether to fall back on cached values during network drops.",
         "data": {
           "scan_interval": "Pull Scan Interval (seconds)",
-          "retain_state": "Retain last known states on network timeout"
+          "retain_state": "Retain last known states on network timeout",
+          "aqi_enabled": "Enable Air Quality Index sensor",
+          "aqi_system": "Air Quality Index standard"
         }
       }
     },
@@ -53,6 +54,8 @@
           "pull_enabled": "Enable Pull Mode (Fetch station data)",
           "scan_interval": "Pull Scan Interval (seconds)",
           "retain_state": "Retain last known states on network timeout",
+          "aqi_enabled": "Enable Air Quality Index sensor",
+          "aqi_system": "Air Quality Index standard",
           "push_enabled": "Enable Push Mode (Export local data)",
           "api_key": "openSenseMap API Key (Required for Push)",
           "push_interval": "Minimum Push Interval (seconds)"
@@ -67,13 +70,15 @@
       }
     },
     "error": {
-      "api_key_required": "API Key is required to enable Push Mode."
+      "api_key_required": "API Key is required to enable Push Mode.",
+      "cannot_connect": "Failed to connect to openSenseMap. Please check your internet connection and try again.",
+      "select_at_least_one_mode": "You must select at least one mode: Pull Mode or Push Mode."
     }
   },
   "entity": {
     "sensor": {
-      "last_successful_update": {
-        "name": "Last successful update"
+      "aqi": {
+        "name": "Air Quality Index"
       }
     }
   }

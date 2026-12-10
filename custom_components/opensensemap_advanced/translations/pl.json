@@ -29,7 +29,9 @@
         "description": "Ustaw interwał pobierania pomiarów oraz określ, czy zachować ostatnie znane stany w przypadku utraty połączenia sieciowego.",
         "data": {
           "scan_interval": "Interwał pobierania (sekundy)",
-          "retain_state": "Zachowaj ostatnie znane stany w przypadku limitu czasu sieci"
+          "retain_state": "Zachowaj ostatnie znane stany w przypadku limitu czasu sieci",
+          "aqi_enabled": "Włącz czujnik indeksu jakości powietrza",
+          "aqi_system": "Standard indeksu jakości powietrza"
         }
       }
     },
@@ -52,6 +54,8 @@
           "pull_enabled": "Włącz tryb Pull (Pobieranie danych ze stacji)",
           "scan_interval": "Interwał pobierania (sekundy)",
           "retain_state": "Zachowaj ostatnie znane stany w przypadku limitu czasu sieci",
+          "aqi_enabled": "Włącz czujnik indeksu jakości powietrza",
+          "aqi_system": "Standard indeksu jakości powietrza",
           "push_enabled": "Włącz tryb Push (Eksport lokalnych danych)",
           "api_key": "Klucz API openSenseMap (Wymagany do eksportu)",
           "push_interval": "Minimalny interwał wysyłania (sekundy)"
@@ -66,13 +70,15 @@
       }
     },
     "error": {
-      "api_key_required": "Klucz API jest wymagany do włączenia trybu Push."
+      "api_key_required": "Klucz API jest wymagany do włączenia trybu Push.",
+      "cannot_connect": "Połączenie z openSenseMap nie powiodło się. Sprawdź połączenie internetowe i spróbuj ponownie.",
+      "select_at_least_one_mode": "Musisz wybrać przynajmniej jeden tryb: tryb Pull lub tryb Push."
     }
   },
   "entity": {
     "sensor": {
-      "last_successful_update": {
-        "name": "Ostatnia pomyślna aktualizacja"
+      "aqi": {
+        "name": "Indeks jakości powietrza"
       }
     }
   }

@@ -2,47 +2,77 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=nichu42&repository=opensensemap-advanced&category=integration)
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=opensensemap_advanced)
 
 An advanced, feature-rich custom integration for [openSenseMap](https://opensensemap.org) in Home Assistant. This integration is built entirely from scratch with zero external dependencies, designed for power users who need finer control, reliability, and the ability to upload local sensor data.
+
+---
+
+## ⚖️ Official Integration vs. openSenseMap Advanced
+
+Home Assistant includes an official [`opensensemap`](https://www.home-assistant.io/integrations/opensensemap) integration for basic monitoring. **openSenseMap Advanced** runs under its own domain (`opensensemap_advanced`) and extends it for power users and station operators:
+
+| Capability | Official `opensensemap` | openSenseMap Advanced |
+| :--- | :--- | :--- |
+| **Supported sensors** | 9 hardcoded types matched by localized title | **Every sensor** on your senseBox (dynamic discovery) |
+| **Multiple sensors of the same type** | Only the first matching sensor per phenomenon | **All sensors** discovered by unique `sensor_id` |
+| **Device class & unit normalization** | Fixed for the 9 built-in types | Automatic detection & HA unit normalization for dynamic sensors |
+| **Polling interval** | Hardcoded to 10 minutes | **Configurable** in Options UI (default: `60` s) |
+| **Outage / timeout handling** | Marks entities `unavailable` (5 s timeout) | Opt-in **offline state caching** (`retain_state`, 10 s timeout) |
+| **Upload local HA sensors (Push Mode)** | ❌ Read-only | ✅ **Batched & throttled** REST API exporter with entity dropdowns |
+| **Local Air Quality Index (AQI)** | ❌ None | ✅ **InstantCast AQI** with 6 selectable international standards |
+| **Station onboarding** | Raw 24-character Station ID only | Raw Station ID **or full `opensensemap.org` URL** |
+| **Per-sensor metadata** | State value only | `sensor_id`, `sensor_type`, `last_measurement`, `last_successful_update` |
+| **External Python dependencies** | `opensensemap-api` | **Zero** external dependencies |
 
 ---
 
 ## ✨ Features
 
 1. **🔍 Dynamic Sensor Discovery (Zero-Configuration)**
-   * *Official:* Limited to 9 pre-defined sensor types and requires translations for non-English sensor titles.
-   * *Advanced:* Automatically discovers and generates Home Assistant sensor entities for **every sensor** configured on your senseBox (e.g., CO2, UV index, noise, PM, soil moisture, battery voltage). It uses your custom sensor titles and units directly from openSenseMap.
+   * Automatically discovers and creates Home Assistant sensor entities for **every sensor** configured on your senseBox — including CO2, UV index, noise, soil moisture, battery voltage, and multiple sensors of the same phenomenon (e.g. indoor & outdoor temperature). It uses your custom sensor titles and units directly from openSenseMap.
 
-2. **🏷️ Device Class & Unit Auto-Mapping**
-   * *Advanced:* Automatically detects and maps your sensors' units and titles to standard Home Assistant device classes (e.g., Temperature, Humidity, Pressure, Wind Speed, Illuminance, PM25, PM10, PM1, CO2) for correct UI icons, history graphs, and scaling.
+2. **🏷️ Automatic Device Class & Unit Normalization**
+   * Automatically maps dynamically discovered sensors to standard Home Assistant device classes (Temperature, Humidity, Pressure, Wind Speed, Illuminance, PM2.5, PM10, PM1, CO2) and normalizes variant unit strings (`lux` → `lx`, `kts` → `kn`, `ug/m³` / `μg/m³` → `µg/m³`, `c` → `°C`) for reliable graphs, icons, and unit conversions.
 
-3. **⏱️ Customizable Update Intervals**
-   * *Official:* Hardcoded to pull data once every 10 minutes.
-   * *Advanced:* Set your own polling frequency (default is `60` seconds) directly in the integration's Options UI.
-   * *Polite Pulling:* Fetch data for every sensor on your station simultaneously in a single lightweight HTTP GET request, avoiding redundant network queries.
+3. **⏱️ Customizable Update Intervals & Rich Attributes**
+   * Set your own polling frequency (default `60` seconds) directly in the integration's Options UI. All sensors on a station are fetched in a single lightweight HTTP GET request, and each entity exposes `sensor_id`, `sensor_type`, `last_measurement`, and `last_successful_update` attributes.
 
 4. **🛡️ Offline State Caching (Fallback)**
-   * *Official:* Marks all sensors as `unavailable` if the API fails or connection drops.
-   * *Advanced:* Opt-in to retain the last known valid value during API or internet outages, so your dashboard doesn't go empty.
+   * Opt-in to retain the last known valid sensor values during temporary openSenseMap API or network outages (including timeouts and HTTP `5xx`/`429` responses), so your dashboards and automations don't drop to `unavailable`.
 
-5. **📤 Sensor Data Upload (Exporter/Push Mode)**
-   * *Official:* Read-only (Pulling data).
-   * *Advanced:* Bridge your local Home Assistant sensors (Zigbee, ESPHome, RTL_433, templates, etc.) directly to your openSenseMap Box.
-   * *Consolidated & Throttled:* All updates are batched locally and sent in a single consolidated HTTP POST request containing all sensor measurements at once. You can configure a Minimum Push Interval (default is 60 seconds) in the Options UI to throttle uploads, protecting the public openSenseMap API from hammering.
+5. **📤 Sensor Data Upload (Exporter / Push Mode)**
+   * Bridge your local Home Assistant sensors (Zigbee, ESPHome, RTL_433, templates, etc.) directly to your openSenseMap Box using a guided dropdown wizard. Updates are batched locally and sent in a single consolidated HTTP POST request, with a configurable Minimum Push Interval (default `60` seconds) to be polite to the public API.
+
+6. **🌫️ Local Air Quality Index (AQI) Sensor**
+   * Automatically computes an **AQI virtual sensor** from your station's PM2.5/PM10 readings — no extra API calls, calculated locally on every update (InstantCast, worst of both pollutants).
+   * *Your Standard, Your Choice:* Six calculation systems ported from [BoxViewer](https://github.com/nichu42/boxviewer): US EPA (default), UK DAQI, European EAQI, Canada AQHI, India AQI, and China AQI. Switch anytime in the Options UI.
+   * *Rich Attributes:* Each reading carries the band label (e.g. `Good`, `Moderate`), the official band color, the underlying PM values, and the active standard — ideal for badges, automations, and color-coded dashboard cards.
 
 ---
 
-## 📦 Installation (via HACS)
+<!-- ha-marketplace:exclude-start -->
+## 📦 Installation
+
+### Option A: Marketplace / HACS (recommended)
+
+1. Click the Marketplace badge above (or open **Settings** ➡️ **Marketplace** and use **Add from link** with `https://github.com/nichu42/opensensemap-advanced`, type **Integration**).
+2. Open the **openSenseMap Advanced** repository page and select **Install**.
+3. Restart Home Assistant when the repair prompt asks you to.
+
+### Option B: HACS custom repository (HACS ≤ 2026.10)
 
 1. Open **HACS** (Home Assistant Community Store).
 2. Click the three dots in the top-right corner and select **Custom repositories**.
-3. Paste the URL of the GitHub mirror repository:
+3. Paste the URL of the repository:
    `https://github.com/nichu42/opensensemap-advanced`
 4. Select **Integration** as the Category and click **Add**.
 5. Find **openSenseMap Advanced** in HACS and click **Download**.
 6. Restart Home Assistant.
 
 ---
+<!-- ha-marketplace:exclude-end -->
 
 ## ⚙️ Configuration
 
@@ -51,7 +81,7 @@ An advanced, feature-rich custom integration for [openSenseMap](https://opensens
 If you want to upload local Home Assistant sensor measurements to openSenseMap:
 1. Register an account at [opensensemap.org/account/register](https://opensensemap.org/account/register).
 2. Go to your dashboard and register a new senseBox.
-3. Under the **Hardware** configuration step, select your model. `Manual configuration` is highly Recommended for Home Assistant users that want to upload generic/custom Home Assistant sensors (e.g. Zigbee sensors, ESPHome, templated sensors). This option allows you to manually add as many sensors as you want and customize their name, phenomenon type (e.g. *Temperature*, *CO2*, *PM2.5*), and unit (e.g. *°C*, *ppm*, *µg/m³*).
+3. Under the **Hardware** configuration step, select your model. `Manual configuration` is highly recommended for Home Assistant users that want to upload generic/custom Home Assistant sensors (e.g. Zigbee sensors, ESPHome, templated sensors). This option allows you to manually add as many sensors as you want and customize their name, phenomenon type (e.g. *Temperature*, *CO2*, *PM2.5*), and unit (e.g. *°C*, *ppm*, *µg/m³*).
 4. Copy your **API Key** from your openSenseMap account profile page.
 5. Get your **Station ID (Box ID)** from the URL of your box dashboard (the 24-character hexadecimal ID).
 
@@ -65,6 +95,20 @@ If you want to upload local Home Assistant sensor measurements to openSenseMap:
 5. Follow the wizard steps:
    * If **Push Mode** is enabled: Enter your API Key, then map each of your openSenseMap sensors to local Home Assistant entities using the dropdown selectors.
    * If **Pull Mode** is enabled: Configure your update interval and cached state fallback preferences.
+
+---
+
+## 🛠️ Troubleshooting & Known Limitations
+
+* **API availability:** The public openSenseMap API can occasionally time out or return temporary `5xx` errors. Enable **Retain last known states on network timeout** in the integration options if you prefer cached values over `unavailable` entities during short outages.
+* **AQI calculation:** The Air Quality Index sensor uses **InstantCast** (computed locally from the latest PM2.5 and/or PM10 readings) rather than 24-hour rolling averages, and requires at least one PM2.5 or PM10 sensor on the station. For European EAQI, the numeric state is the official EEA band number (`1` = Very Good to `6` = Extremely Poor), with the band label and color in the entity attributes.
+* **Push Mode uploads:** Only numeric entity states are uploaded; `unknown` and `unavailable` states are skipped. To avoid hammering the public API, keep **Minimum Push Interval** at `60` seconds or higher.
+
+## 🗑️ Removal
+
+1. Go to **Settings** ➡️ **Devices & Services** ➡️ **openSenseMap Advanced**.
+2. Click the three-dot menu on each configured station and select **Delete**.
+3. Optionally remove the integration from **Settings** ➡️ **Marketplace** (or HACS) and restart Home Assistant.
 
 ---
 

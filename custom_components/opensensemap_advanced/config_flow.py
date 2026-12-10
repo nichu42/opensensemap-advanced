@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import socket
 from typing import Any, override
 from urllib.parse import urlparse
@@ -32,17 +33,46 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .aqi import AQI_SYSTEMS
 from .const import (
+    CONF_AQI_ENABLED,
+    CONF_AQI_SYSTEM,
     CONF_PUSH_INTERVAL,
     CONF_RETAIN_STATE,
     CONF_SCAN_INTERVAL,
     CONF_STATION_ID,
+    DEFAULT_AQI_ENABLED,
+    DEFAULT_AQI_SYSTEM,
     DEFAULT_PUSH_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     ERROR_CANNOT_CONNECT,
     ERROR_INVALID_STATION,
+    USER_AGENT,
 )
+
+STATION_ID_PATTERN = re.compile(r"^[0-9a-fA-F]{24}$")
+
+
+def _extract_station_id(raw_input: str) -> str | None:
+    """Extract and validate a 24-char hex openSenseMap station ID from a raw ID or URL."""
+    candidate = raw_input.strip()
+    if not candidate:
+        return None
+
+    # Allow URLs pasted without scheme (e.g. "opensensemap.org/explore/<id>")
+    url_candidate = candidate
+    if candidate.startswith(("opensensemap.org/", "www.opensensemap.org/")):
+        url_candidate = f"https://{candidate}"
+
+    parsed = urlparse(url_candidate)
+    if parsed.hostname in ("opensensemap.org", "www.opensensemap.org"):
+        segments = [seg for seg in parsed.path.split("/") if seg]
+        candidate = segments[-1] if segments else ""
+
+    if not STATION_ID_PATTERN.match(candidate):
+        return None
+    return candidate
 
 
 class CannotConnect(HomeAssistantError):
@@ -91,6 +121,18 @@ def _determine_selector_device_class(title: str, unit: str) -> str | None:
     return None
 
 
+def _aqi_system_selector() -> selector.SelectSelector:
+    """Dropdown selector for the AQI standard (codes with human labels)."""
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[
+                selector.SelectOptionDict(value=code, label=label)
+                for code, label in AQI_SYSTEMS.items()
+            ]
+        )
+    )
+
+
 class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for openSenseMap Advanced."""
 
@@ -112,6 +154,8 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
 
         self.scan_interval: int = DEFAULT_SCAN_INTERVAL
         self.retain_state: bool = False
+        self.aqi_enabled: bool = DEFAULT_AQI_ENABLED
+        self.aqi_system: str = DEFAULT_AQI_SYSTEM
 
     async def _async_get_station_details(self, station_id: str) -> tuple[str, list[dict[str, Any]]]:
         """Query openSenseMap API to verify station and retrieve its details."""
@@ -119,13 +163,23 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
         session = async_get_clientsession(self.hass)
 
         try:
-            async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as response:
+            async with session.get(
+                url,
+                headers={"User-Agent": USER_AGENT},
+                timeout=aiohttp.ClientTimeout(total=10),
+            ) as response:
                 if response.status == 404:
                     raise InvalidStation
                 if response.status != 200:
                     raise CannotConnect
                 data = await response.json()
-        except (asyncio.TimeoutError, aiohttp.ClientError, socket.gaierror) as err:
+        except (
+            asyncio.TimeoutError,
+            aiohttp.ClientError,
+            socket.gaierror,
+            json.JSONDecodeError,
+            ValueError,
+        ) as err:
             raise CannotConnect from err
 
         name = data.get("name")
@@ -142,19 +196,16 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             raw_input = user_input[CONF_STATION_ID].strip()
-            # If the user pasted a full URL, extract the last path segment (Station ID)
-            # URL format: https://opensensemap.org/explore/62f77dc305b75c001bb659fe
-            if urlparse(raw_input).hostname == "opensensemap.org":
-                clean_url = raw_input.rstrip("/")
-                self.station_id = clean_url.split("/")[-1].split("?")[0].strip()
-            else:
-                self.station_id = raw_input
+            extracted_id = _extract_station_id(raw_input)
+            self.station_id = extracted_id or raw_input
 
             self.pull_enabled = user_input.get("pull_enabled", True)
             self.push_enabled = user_input.get("push_enabled", False)
 
             if not self.pull_enabled and not self.push_enabled:
                 errors["base"] = "select_at_least_one_mode"
+            elif not extracted_id:
+                errors["base"] = ERROR_INVALID_STATION
 
             if not errors:
                 try:
@@ -205,7 +256,9 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="push_api_key",
             data_schema=vol.Schema(
                 {
-                    vol.Required("api_key", default=self.api_key): str,
+                    vol.Required("api_key", default=self.api_key): selector.TextSelector(
+                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                    ),
                 }
             ),
             errors=errors,
@@ -268,6 +321,8 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             self.scan_interval = user_input.get("scan_interval", DEFAULT_SCAN_INTERVAL)
             self.retain_state = user_input.get("retain_state", False)
+            self.aqi_enabled = user_input.get(CONF_AQI_ENABLED, DEFAULT_AQI_ENABLED)
+            self.aqi_system = user_input.get(CONF_AQI_SYSTEM, DEFAULT_AQI_SYSTEM)
             return self._async_create_entry()
 
         return self.async_show_form(
@@ -278,6 +333,8 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
                         vol.Coerce(int), vol.Range(min=5)
                     ),
                     vol.Required("retain_state", default=self.retain_state): bool,
+                    vol.Required(CONF_AQI_ENABLED, default=self.aqi_enabled): bool,
+                    vol.Required(CONF_AQI_SYSTEM, default=self.aqi_system): _aqi_system_selector(),
                 }
             ),
             errors=errors,
@@ -294,6 +351,8 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 "pull_enabled": self.pull_enabled,
                 "scan_interval": self.scan_interval,
                 "retain_state": self.retain_state,
+                CONF_AQI_ENABLED: self.aqi_enabled,
+                CONF_AQI_SYSTEM: self.aqi_system,
                 "push_enabled": self.push_enabled,
                 "api_key": self.api_key,
                 "push_mappings_json": json.dumps(self.push_mappings),
@@ -327,13 +386,23 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
         url = f"https://api.opensensemap.org/boxes/{station_id}"
         session = async_get_clientsession(self.hass)
         try:
-            async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    return data.get("sensors", [])
-        except Exception:
-            pass
-        return []
+            async with session.get(
+                url,
+                headers={"User-Agent": USER_AGENT},
+                timeout=aiohttp.ClientTimeout(total=10),
+            ) as response:
+                if response.status != 200:
+                    raise CannotConnect
+                data = await response.json()
+                return data.get("sensors", [])
+        except (
+            asyncio.TimeoutError,
+            aiohttp.ClientError,
+            socket.gaierror,
+            json.JSONDecodeError,
+            ValueError,
+        ) as err:
+            raise CannotConnect from err
 
     @override
     async def async_step_init(
@@ -343,22 +412,30 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
         errors: dict[str, str] = {}
 
         if user_input is not None:
+            pull_enabled = user_input.get("pull_enabled", False)
             push_enabled = user_input.get("push_enabled", False)
             api_key = user_input.get("api_key", "").strip()
 
-            if push_enabled and not api_key:
+            if not pull_enabled and not push_enabled:
+                errors["base"] = "select_at_least_one_mode"
+            elif push_enabled and not api_key:
                 errors["api_key"] = "api_key_required"
 
             if not errors:
                 self.new_options = dict(user_input)
+                self.new_options["api_key"] = api_key
                 if push_enabled:
-                    # Fetch sensors to set up mapping
-                    self.station_sensors = await self._async_get_station_sensors(
-                        self.config_entry.data[CONF_STATION_ID]
-                    )
-                    self.current_sensor_index = 0
-                    self.push_mappings = {}
-                    return await self.async_step_push_config()
+                    # Fetch sensors to set up mapping; abort with error rather than wiping saved mappings
+                    try:
+                        self.station_sensors = await self._async_get_station_sensors(
+                            self.config_entry.data[CONF_STATION_ID]
+                        )
+                    except CannotConnect:
+                        errors["base"] = ERROR_CANNOT_CONNECT
+                    else:
+                        self.current_sensor_index = 0
+                        self.push_mappings = {}
+                        return await self.async_step_push_config()
                 else:
                     self.new_options["push_mappings_json"] = "{}"
                     return self.async_create_entry(title="", data=self.new_options)
@@ -372,6 +449,12 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
             CONF_SCAN_INTERVAL, data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
         )
         retain_state = options.get(CONF_RETAIN_STATE, data.get(CONF_RETAIN_STATE, False))
+        aqi_enabled = options.get(
+            CONF_AQI_ENABLED, data.get(CONF_AQI_ENABLED, DEFAULT_AQI_ENABLED)
+        )
+        aqi_system = options.get(
+            CONF_AQI_SYSTEM, data.get(CONF_AQI_SYSTEM, DEFAULT_AQI_SYSTEM)
+        )
         push_enabled = options.get("push_enabled", data.get("push_enabled", False))
         api_key = options.get("api_key", data.get("api_key", ""))
         push_interval = options.get(
@@ -387,8 +470,12 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
                         vol.Coerce(int), vol.Range(min=5)
                     ),
                     vol.Required(CONF_RETAIN_STATE, default=retain_state): bool,
+                    vol.Required(CONF_AQI_ENABLED, default=aqi_enabled): bool,
+                    vol.Required(CONF_AQI_SYSTEM, default=aqi_system): _aqi_system_selector(),
                     vol.Required("push_enabled", default=push_enabled): bool,
-                    vol.Optional("api_key", default=api_key): str,
+                    vol.Optional("api_key", default=api_key): selector.TextSelector(
+                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                    ),
                     vol.Required(CONF_PUSH_INTERVAL, default=push_interval): vol.All(
                         vol.Coerce(int), vol.Range(min=5)
                     ),

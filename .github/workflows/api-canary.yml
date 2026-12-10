@@ -1,0 +1,87 @@
+name: API shape canary
+
+# Daily check that the openSenseMap API still returns the shapes this
+# integration parses (GET /boxes/{id} detail + POST /boxes/{id}/data).
+# Server-side drift here used to break BoxViewer silently — this files an
+# issue when it happens again, and closes it once shapes are healthy.
+#
+# Request budget per run is ~3 lightweight calls, so a daily schedule is
+# negligible load.
+
+on:
+  schedule:
+    - cron: '0 6 * * *' # daily, off-peak EU
+  workflow_dispatch:
+
+concurrency:
+  group: api-canary
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Run API shape checks
+        id: canary
+        run: |
+          set +e
+          python3 scripts/check_api_shapes.py > canary-output.txt 2>&1
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+          if grep -q '^\[SKIP\]' canary-output.txt; then
+            echo "log_has_skips=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "log_has_skips=no" >> "$GITHUB_OUTPUT"
+          fi
+          cat canary-output.txt
+          exit 0
+
+      - name: Ensure canary label exists
+        if: steps.canary.outputs.exit_code == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh label create api-canary --description "Automated external API shape check" --color "F9D0C4" 2>/dev/null || true
+
+      - name: File or update issue on failure
+        # Exit 1 = the reachable API changed shape. Unreachable API is
+        # skipped by the script (exit 0) and never files issues — this canary
+        # watches for drift, not downtime.
+        if: steps.canary.outputs.exit_code == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          LOG="$(tail -c 6000 canary-output.txt)"
+          EXISTING="$(gh issue list --label api-canary --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "Still failing on $(date -u +%F) — [run log]($RUN_URL):
+          \`\`\`
+          $LOG
+          \`\`\`"
+          else
+            gh issue create --title "External API shape check failed" --label api-canary --body "The scheduled API shape check (\`scripts/check_api_shapes.py\`) failed — the openSenseMap API answered but changed its response shape. Each request is retried 3× before failing, and an unreachable API is skipped rather than reported, so this is drift, not downtime. Check whether the integration's parsing (coordinator.py / config_flow.py / push exporter) needs updating.
+
+          [Run log]($RUN_URL):
+          \`\`\`
+          $LOG
+          \`\`\`"
+          fi
+
+      - name: Close issue on recovery
+        # Only when the API answered and held its shape. A run with skipped
+        # (unreachable) checks must not close a drift issue.
+        if: steps.canary.outputs.exit_code == '0' && ! contains(steps.canary.outputs.log_has_skips, 'yes')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          EXISTING="$(gh issue list --label api-canary --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "Shapes are healthy again (run $(date -u +%F)) — closing."
+            gh issue close "$EXISTING"
+          fi

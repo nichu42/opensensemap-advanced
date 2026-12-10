@@ -29,7 +29,9 @@
         "description": "Nastav interval pro stahování měření a zvol, zda chceš zachovat poslední známé stavy při výpadku sítě.",
         "data": {
           "scan_interval": "Interval aktualizace (sekundy)",
-          "retain_state": "Zachovat poslední známé stavy při vypršení časového limitu sítě"
+          "retain_state": "Zachovat poslední známé stavy při vypršení časového limitu sítě",
+          "aqi_enabled": "Povolit senzor indexu kvality ovzduší",
+          "aqi_system": "Standard indexu kvality ovzduší"
         }
       }
     },
@@ -52,6 +54,8 @@
           "pull_enabled": "Povolit režim Pull (Stahování dat ze stanice)",
           "scan_interval": "Interval aktualizace (sekundy)",
           "retain_state": "Zachovat poslední známé stavy při vypršení časového limitu sítě",
+          "aqi_enabled": "Povolit senzor indexu kvality ovzduší",
+          "aqi_system": "Standard indexu kvality ovzduší",
           "push_enabled": "Povolit režim Push (Export lokálních dat)",
           "api_key": "API klíč openSenseMap (Vyžadován pro Push)",
           "push_interval": "Minimální interval odesílání (sekundy)"
@@ -66,13 +70,15 @@
       }
     },
     "error": {
-      "api_key_required": "Pro aktivaci režimu Push je vyžadován API klíč."
+      "api_key_required": "Pro aktivaci režimu Push je vyžadován API klíč.",
+      "cannot_connect": "Připojení k openSenseMap selhalo. Zkontroluj prosím své internetové připojení a zkus to znovu.",
+      "select_at_least_one_mode": "Musíš vybrat alespoň jeden režim: režim Pull nebo režim Push."
     }
   },
   "entity": {
     "sensor": {
-      "last_successful_update": {
-        "name": "Poslední úspěšná aktualizace"
+      "aqi": {
+        "name": "Index kvality ovzduší"
       }
     }
   }

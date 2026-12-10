@@ -1,0 +1,322 @@
+# Copyright (c) 2026 nichu42 <nichu42@42bit.email> and contributors
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Unit tests for openSenseMap Advanced (stdlib-only, no HA install required)."""
+
+from __future__ import annotations
+
+import glob
+import importlib.util
+import json
+import math
+from pathlib import Path
+import sys
+import types
+import unittest
+
+ROOT = Path(__file__).resolve().parent.parent
+COMPONENT = ROOT / "custom_components" / "opensensemap_advanced"
+
+
+def _install_ha_stubs() -> None:
+    """Install minimal homeassistant/aiohttp/voluptuous stubs if not installed."""
+    if "homeassistant" in sys.modules:
+        return
+
+    def _pkg(name: str) -> types.ModuleType:
+        mod = types.ModuleType(name)
+        mod.__path__ = []  # type: ignore[attr-defined]
+        sys.modules[name] = mod
+        return mod
+
+    # Lightweight stub for optional third-party deps when running outside HA venv
+    if importlib.util.find_spec("aiohttp") is None:
+        aiohttp = _pkg("aiohttp")
+        aiohttp.ClientError = Exception  # type: ignore[attr-defined]
+        aiohttp.ClientResponseError = Exception  # type: ignore[attr-defined]
+        aiohttp.ClientTimeout = lambda **kw: kw  # type: ignore[attr-defined]
+
+    if importlib.util.find_spec("voluptuous") is None:
+        vol = _pkg("voluptuous")
+        vol.Schema = lambda x: x  # type: ignore[attr-defined]
+        vol.Required = lambda k, **kw: k  # type: ignore[attr-defined]
+        vol.Optional = lambda k, **kw: k  # type: ignore[attr-defined]
+        vol.All = lambda *a: a  # type: ignore[attr-defined]
+        vol.Coerce = lambda t: t  # type: ignore[attr-defined]
+        vol.Range = lambda **kw: kw  # type: ignore[attr-defined]
+        vol.UNDEFINED = object()  # type: ignore[attr-defined]
+
+    ha = _pkg("homeassistant")
+    _ = ha
+    const = _pkg("homeassistant.const")
+    const.CONCENTRATION_MICROGRAMS_PER_CUBIC_METER = "µg/m³"  # type: ignore[attr-defined]
+    const.CONCENTRATION_PARTS_PER_MILLION = "ppm"  # type: ignore[attr-defined]
+    const.LIGHT_LUX = "lx"  # type: ignore[attr-defined]
+    const.PERCENTAGE = "%"  # type: ignore[attr-defined]
+
+    class UnitOfTemperature:
+        CELSIUS = "°C"
+        FAHRENHEIT = "°F"
+        KELVIN = "K"
+
+    class UnitOfPressure:
+        HPA = "hPa"
+        PA = "Pa"
+        KPA = "kPa"
+        BAR = "bar"
+        MBAR = "mbar"
+        PSI = "psi"
+
+    class UnitOfSpeed:
+        METERS_PER_SECOND = "m/s"
+        KILOMETERS_PER_HOUR = "km/h"
+        MILES_PER_HOUR = "mph"
+        KNOTS = "kn"
+
+    class Platform:
+        SENSOR = "sensor"
+
+    const.UnitOfTemperature = UnitOfTemperature  # type: ignore[attr-defined]
+    const.UnitOfPressure = UnitOfPressure  # type: ignore[attr-defined]
+    const.UnitOfSpeed = UnitOfSpeed  # type: ignore[attr-defined]
+    const.Platform = Platform  # type: ignore[attr-defined]
+
+    _pkg("homeassistant.components")
+    sensor_mod = _pkg("homeassistant.components.sensor")
+
+    class SensorDeviceClass:
+        TEMPERATURE = "temperature"
+        HUMIDITY = "humidity"
+        PRESSURE = "pressure"
+        ILLUMINANCE = "illuminance"
+        PM25 = "pm25"
+        PM10 = "pm10"
+        PM1 = "pm1"
+        CO2 = "carbon_dioxide"
+        WIND_SPEED = "wind_speed"
+        AQI = "aqi"
+
+    class SensorStateClass:
+        MEASUREMENT = "measurement"
+
+    class SensorEntity:
+        pass
+
+    sensor_mod.SensorDeviceClass = SensorDeviceClass  # type: ignore[attr-defined]
+    sensor_mod.SensorStateClass = SensorStateClass  # type: ignore[attr-defined]
+    sensor_mod.SensorEntity = SensorEntity  # type: ignore[attr-defined]
+
+    ce = _pkg("homeassistant.config_entries")
+
+    class ConfigEntry:
+        def __class_getitem__(cls, _item):
+            return cls
+
+    class ConfigFlow:
+        def __init_subclass__(cls, **_kwargs):
+            pass
+
+    class OptionsFlow:
+        pass
+
+    ce.ConfigEntry = ConfigEntry  # type: ignore[attr-defined]
+    ce.ConfigFlow = ConfigFlow  # type: ignore[attr-defined]
+    ce.ConfigFlowResult = dict  # type: ignore[attr-defined]
+    ce.OptionsFlow = OptionsFlow  # type: ignore[attr-defined]
+
+    core = _pkg("homeassistant.core")
+    core.Event = object  # type: ignore[attr-defined]
+    core.HomeAssistant = object  # type: ignore[attr-defined]
+    core.callback = lambda fn: fn  # type: ignore[attr-defined]
+
+    exc = _pkg("homeassistant.exceptions")
+    exc.HomeAssistantError = Exception  # type: ignore[attr-defined]
+
+    helpers = _pkg("homeassistant.helpers")
+    helpers.entity_registry = _pkg("homeassistant.helpers.entity_registry")  # type: ignore[attr-defined]
+    helpers.selector = _pkg("homeassistant.helpers.selector")  # type: ignore[attr-defined]
+    _pkg("homeassistant.helpers.aiohttp_client").async_get_clientsession = lambda _h: None  # type: ignore[attr-defined]
+    _pkg("homeassistant.helpers.device_registry").DeviceInfo = dict  # type: ignore[attr-defined]
+    _pkg("homeassistant.helpers.entity_platform").AddConfigEntryEntitiesCallback = object  # type: ignore[attr-defined]
+    event_mod = _pkg("homeassistant.helpers.event")
+    event_mod.async_call_later = lambda *a: None  # type: ignore[attr-defined]
+    event_mod.async_track_state_change_event = lambda *a: None  # type: ignore[attr-defined]
+
+    uc = _pkg("homeassistant.helpers.update_coordinator")
+
+    class _GenericBase:
+        def __class_getitem__(cls, _item):
+            return cls
+
+    uc.DataUpdateCoordinator = _GenericBase  # type: ignore[attr-defined]
+    uc.CoordinatorEntity = _GenericBase  # type: ignore[attr-defined]
+    uc.UpdateFailed = Exception  # type: ignore[attr-defined]
+
+    util = _pkg("homeassistant.util")
+    util.dt = _pkg("homeassistant.util.dt")  # type: ignore[attr-defined]
+
+
+_install_ha_stubs()
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from custom_components.opensensemap_advanced import aqi  # noqa: E402
+from custom_components.opensensemap_advanced.config_flow import (  # noqa: E402
+    _extract_station_id,
+)
+from custom_components.opensensemap_advanced.sensor import (  # noqa: E402
+    _determine_device_class_and_unit,
+)
+
+
+class TestAqi(unittest.TestCase):
+    """Tests for local AQI computation and PM matching."""
+
+    def test_us_epa_pm25_good(self) -> None:
+        res = aqi.compute_aqi(9.0, None, "US_EPA")
+        self.assertIsNotNone(res)
+        assert res is not None
+        self.assertAlmostEqual(res.value or 0.0, 50.0)
+        self.assertEqual(res.label, "Good")
+
+    def test_eu_eaqi_returns_numeric_band_1_to_6(self) -> None:
+        res_good = aqi.compute_aqi(4.0, 8.0, "EU_EAQI")
+        self.assertIsNotNone(res_good)
+        assert res_good is not None
+        self.assertEqual(res_good.value, 1.0)
+        self.assertEqual(res_good.label, "Very Good")
+
+        res_worst = aqi.compute_aqi(4.0, 100.0, "EU_EAQI")
+        self.assertIsNotNone(res_worst)
+        assert res_worst is not None
+        self.assertEqual(res_worst.value, 5.0)
+        self.assertEqual(res_worst.label, "Very Poor")
+
+    def test_find_pm_values_ignores_other_ugm3_sensors(self) -> None:
+        readings = [
+            ("NO2", "µg/m³", 42.0),
+            ("O3", "µg/m³", 60.0),
+            ("PM1", "µg/m³", 5.0),
+            ("Absolute Humidity", "g/m³", 10.0),
+        ]
+        self.assertEqual(aqi.find_pm_values(readings), (None, None))
+        self.assertFalse(aqi.has_pm_sensor(t for t, _, _ in readings))
+
+    def test_find_pm_values_matches_pm25_and_pm10_and_skips_nonfinite(self) -> None:
+        readings = [
+            ("PM2.5", "µg/m³", float("nan")),
+            ("PM10", "µg/m³", 25.0),
+        ]
+        self.assertEqual(aqi.find_pm_values(readings), (None, 25.0))
+        self.assertTrue(aqi.has_pm_sensor(t for t, _, _ in readings))
+
+    def test_negative_pm_unavailable(self) -> None:
+        self.assertIsNone(aqi.compute_aqi(-1.0, -5.0, "US_EPA"))
+        self.assertFalse(math.isnan(aqi.compute_aqi(12.0, 20.0, "UK_DAQI").value or 0.0))
+
+
+class TestStationIdExtraction(unittest.TestCase):
+    """Tests for station ID / URL extraction and validation."""
+
+    VALID_ID = "5cd9440aff898b001a3ba6c0"
+
+    def test_raw_id(self) -> None:
+        self.assertEqual(_extract_station_id(f"  {self.VALID_ID}  "), self.VALID_ID)
+
+    def test_https_urls(self) -> None:
+        self.assertEqual(
+            _extract_station_id(f"https://opensensemap.org/explore/{self.VALID_ID}"),
+            self.VALID_ID,
+        )
+        self.assertEqual(
+            _extract_station_id(
+                f"https://www.opensensemap.org/explore/{self.VALID_ID}/?foo=bar#top"
+            ),
+            self.VALID_ID,
+        )
+
+    def test_schemeless_url(self) -> None:
+        self.assertEqual(
+            _extract_station_id(f"opensensemap.org/explore/{self.VALID_ID}"),
+            self.VALID_ID,
+        )
+
+    def test_invalid_inputs_rejected(self) -> None:
+        for bad in ("", "not-an-id", "../etc/passwd", "12345", "zzzzzzzzzzzzzzzzzzzzzzzz"):
+            self.assertIsNone(_extract_station_id(bad), f"Expected None for {bad!r}")
+
+
+class TestDeviceClassAndUnitNormalization(unittest.TestCase):
+    """Tests for HA-safe device class and unit mapping."""
+
+    def test_normalizes_units_for_device_classes(self) -> None:
+        self.assertEqual(
+            _determine_device_class_and_unit("Temperatur", "c"), ("temperature", "°C")
+        )
+        self.assertEqual(
+            _determine_device_class_and_unit("Helligkeit", "lux"), ("illuminance", "lx")
+        )
+        self.assertEqual(
+            _determine_device_class_and_unit("Wind", "kts"), ("wind_speed", "kn")
+        )
+        # Greek mu (U+03BC) and ASCII "ug/m3" both normalize to U+00B5 µg/m³
+        self.assertEqual(
+            _determine_device_class_and_unit("PM2.5", "μg/m³"), ("pm25", "µg/m³")
+        )
+        self.assertEqual(
+            _determine_device_class_and_unit("PM10", "ug/m3"), ("pm10", "µg/m³")
+        )
+
+    def test_unknown_unit_never_forces_incompatible_device_class(self) -> None:
+        self.assertEqual(
+            _determine_device_class_and_unit("Temperatur", "custom"), (None, "custom")
+        )
+        self.assertEqual(
+            _determine_device_class_and_unit("Temperatur", ""), (None, None)
+        )
+
+
+class TestManifestAndTranslations(unittest.TestCase):
+    """Metadata and i18n consistency checks."""
+
+    def test_manifest_key_order_and_required_fields(self) -> None:
+        manifest = json.loads((COMPONENT / "manifest.json").read_text(encoding="utf-8"))
+        keys = list(manifest.keys())
+        expected = ["domain", "name"] + sorted(k for k in keys if k not in ("domain", "name"))
+        self.assertEqual(keys, expected)
+        for req in ("domain", "name", "version", "documentation", "issue_tracker"):
+            self.assertIn(req, manifest)
+        self.assertNotIn("quality_scale", manifest)
+
+    def test_translations_match_strings_json(self) -> None:
+        def leaf_keys(obj: dict, prefix: str = "") -> set[str]:
+            out: set[str] = set()
+            for k, v in obj.items():
+                path = f"{prefix}.{k}" if prefix else k
+                if isinstance(v, dict):
+                    out |= leaf_keys(v, path)
+                else:
+                    out.add(path)
+            return out
+
+        base = json.loads((COMPONENT / "strings.json").read_text(encoding="utf-8"))
+        base_keys = leaf_keys(base)
+        for trans_path in sorted(glob.glob(str(COMPONENT / "translations" / "*.json"))):
+            trans = json.loads(Path(trans_path).read_text(encoding="utf-8"))
+            self.assertEqual(leaf_keys(trans), base_keys, f"Key mismatch in {trans_path}")
+
+
+if __name__ == "__main__":
+    unittest.main()

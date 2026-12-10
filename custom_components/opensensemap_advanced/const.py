@@ -15,18 +15,27 @@
 
 """Constants for the openSenseMap Advanced integration."""
 
+from __future__ import annotations
+
 import logging
+
+from .aqi import DEFAULT_AQI_SYSTEM
 
 DOMAIN = "opensensemap_advanced"
 LOGGER = logging.getLogger(__name__)
+USER_AGENT = "opensensemap-advanced-homeassistant (+https://github.com/nichu42/opensensemap-advanced)"
 
 CONF_STATION_ID = "station_id"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_RETAIN_STATE = "retain_state"
 CONF_PUSH_INTERVAL = "push_interval"
+CONF_AQI_ENABLED = "aqi_enabled"
+CONF_AQI_SYSTEM = "aqi_system"
 
 DEFAULT_SCAN_INTERVAL = 60
 DEFAULT_PUSH_INTERVAL = 60
+DEFAULT_AQI_ENABLED = True
+# DEFAULT_AQI_SYSTEM is defined in .aqi (single source) and re-exported here.
 
 # Error messages for translation mapping
 ERROR_CANNOT_CONNECT = "cannot_connect"

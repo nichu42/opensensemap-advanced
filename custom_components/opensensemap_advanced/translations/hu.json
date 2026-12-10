@@ -29,7 +29,9 @@
         "description": "Add meg a mérések lekérdezésének gyakoriságát, és döntsd el, hogy hálózati kimaradás esetén meg szeretnéd-e tartani a legutóbbi ismert értékeket.",
         "data": {
           "scan_interval": "Frissítési időköz (másodperc)",
-          "retain_state": "Legutóbbi ismert állapotok megtartása hálózati timeout esetén"
+          "retain_state": "Legutóbbi ismert állapotok megtartása hálózati timeout esetén",
+          "aqi_enabled": "Levegőminőség-index érzékelő engedélyezése",
+          "aqi_system": "Levegőminőség-index szabvány"
         }
       }
     },
@@ -52,6 +54,8 @@
           "pull_enabled": "Pull mód engedélyezése (Állomásadatok lekérése)",
           "scan_interval": "Frissítési időköz (másodperc)",
           "retain_state": "Legutóbbi ismert állapotok megtartása hálózati timeout esetén",
+          "aqi_enabled": "Levegőminőség-index érzékelő engedélyezése",
+          "aqi_system": "Levegőminőség-index szabvány",
           "push_enabled": "Push mód engedélyezése (Helyi adatok exportálása)",
           "api_key": "openSenseMap API kulcs (Szükséges a push-hoz)",
           "push_interval": "Minimális push időköz (másodperc)"
@@ -66,13 +70,15 @@
       }
     },
     "error": {
-      "api_key_required": "A Push mód engedélyezéséhez meg kell adnod az API kulcsot."
+      "api_key_required": "A Push mód engedélyezéséhez meg kell adnod az API kulcsot.",
+      "cannot_connect": "Nem sikerült kapcsolódni az openSenseMap-hez. Kérjük, ellenőrizd az internetkapcsolatot, és próbáld újra.",
+      "select_at_least_one_mode": "Legalább egy módot ki kell választanod: Pull mód vagy Push mód."
     }
   },
   "entity": {
     "sensor": {
-      "last_successful_update": {
-        "name": "Utolsó sikeres frissítés"
+      "aqi": {
+        "name": "Levegőminőségi index"
       }
     }
   }

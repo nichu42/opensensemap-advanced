@@ -29,7 +29,9 @@
         "description": "Stel het interval in voor het ophalen van metingen en kies of je de laatst bekende statussen wilt behouden tijdens netwerkstoringen.",
         "data": {
           "scan_interval": "Update-interval (seconden)",
-          "retain_state": "Laatst bekende statussen behouden bij netwerktimeout"
+          "retain_state": "Laatst bekende statussen behouden bij netwerktimeout",
+          "aqi_enabled": "Luchtkwaliteitsindex-sensor inschakelen",
+          "aqi_system": "Luchtkwaliteitsindex-standaard"
         }
       }
     },
@@ -52,6 +54,8 @@
           "pull_enabled": "Pull-modus inschakelen (Stationgegevens ophalen)",
           "scan_interval": "Update-interval (seconden)",
           "retain_state": "Laatst bekende statussen behouden bij netwerktimeout",
+          "aqi_enabled": "Luchtkwaliteitsindex-sensor inschakelen",
+          "aqi_system": "Luchtkwaliteitsindex-standaard",
           "push_enabled": "Push-modus inschakelen (Lokale gegevens exporteren)",
           "api_key": "openSenseMap API-sleutel (Vereist voor Push)",
           "push_interval": "Minimaal push-interval (seconden)"
@@ -66,13 +70,15 @@
       }
     },
     "error": {
-      "api_key_required": "API-sleutel is vereist om de Push-modus in te schakelen."
+      "api_key_required": "API-sleutel is vereist om de Push-modus in te schakelen.",
+      "cannot_connect": "Verbinding met openSenseMap mislukt. Controleer je internetverbinding en probeer het opnieuw.",
+      "select_at_least_one_mode": "Je moet ten minste één modus selecteren: Pull-modus of Push-modus."
     }
   },
   "entity": {
     "sensor": {
-      "last_successful_update": {
-        "name": "Laatste succesvolle update"
+      "aqi": {
+        "name": "Luchtkwaliteitsindex"
       }
     }
   }

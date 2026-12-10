@@ -29,7 +29,9 @@
         "description": "Imposta l'intervallo per il recupero delle misurazioni e scegli se mantenere gli ultimi stati noti durante le interruzioni di rete.",
         "data": {
           "scan_interval": "Intervallo di aggiornamento (secondi)",
-          "retain_state": "Mantieni ultimi stati noti in caso di timeout della rete"
+          "retain_state": "Mantieni ultimi stati noti in caso di timeout della rete",
+          "aqi_enabled": "Attiva il sensore dell'indice di qualità dell'aria",
+          "aqi_system": "Standard dell'indice di qualità dell'aria"
         }
       }
     },
@@ -52,6 +54,8 @@
           "pull_enabled": "Abilita Modalità Pull (Recupera dati stazione)",
           "scan_interval": "Intervallo di aggiornamento (secondi)",
           "retain_state": "Mantieni ultimi stati noti in caso di timeout della rete",
+          "aqi_enabled": "Attiva il sensore dell'indice di qualità dell'aria",
+          "aqi_system": "Standard dell'indice di qualità dell'aria",
           "push_enabled": "Abilita Modalità Push (Esporta dati locali)",
           "api_key": "Chiave API openSenseMap (Richiesta per Push)",
           "push_interval": "Intervallo minimo di push (secondi)"
@@ -66,13 +70,15 @@
       }
     },
     "error": {
-      "api_key_required": "La chiave API è richiesta per abilitare la Modalità Push."
+      "api_key_required": "La chiave API è richiesta per abilitare la Modalità Push.",
+      "cannot_connect": "Connessione a openSenseMap fallita. Verifica la connessione Internet e riprova.",
+      "select_at_least_one_mode": "Devi selezionare almeno una modalità: Pull o Push."
     }
   },
   "entity": {
     "sensor": {
-      "last_successful_update": {
-        "name": "Ultimo aggiornamento riuscito"
+      "aqi": {
+        "name": "Indice di qualità dell'aria"
       }
     }
   }

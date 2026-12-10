@@ -1,0 +1,45 @@
+name: Bug report
+description: Report a bug or unexpected behavior in openSenseMap Advanced
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please fill out the details below so we can reproduce and fix it quickly.
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      placeholder: e.g. 2026.12.0
+    validations:
+      required: true
+  - type: input
+    id: integration_version
+    attributes:
+      label: openSenseMap Advanced version
+      placeholder: e.g. 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Integration mode
+      options:
+        - Pull Mode only
+        - Push Mode only
+        - Both Pull and Push Mode
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Paste any relevant lines from Home Assistant logs (Settings -> System -> Logs). Please redact your API key!
+      render: text

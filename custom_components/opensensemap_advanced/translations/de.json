@@ -4,7 +4,6 @@
       "user": {
         "title": "Willkommen bei openSenseMap Advanced",
         "description": "Wähle aus, wie du deine openSenseMap-Station (senseBox) konfigurieren möchtest:\n\n• **Pull-Modus (Monitor):** Ruft in regelmäßigen Abständen Umweltmesswerte von deiner Station ab und erstellt Sensor-Entitäten in Home Assistant.\n• **Push-Modus (Exporter):** Sendet lokale Home Assistant-Sensorzustände direkt an deine openSenseMap-Box.\n\n*Tipp: Du findest deine Box-ID in der URL der Stationsseite auf [openSenseMap](https://opensensemap.org) (z. B. die alphanumerische Zeichenkette am Ende der URL).*\n\nDu brauchst Hilfe oder möchtest ein Problem melden? Besuche das [openSenseMap Advanced Repository](https://github.com/nichu42/opensensemap-advanced).",
-
         "data": {
           "station_id": "Station-ID (senseBox-ID)",
           "pull_enabled": "Pull-Modus aktivieren (Monitor)",
@@ -30,7 +29,9 @@
         "description": "Lege das Intervall für das Abrufen der Messwerte fest und entscheide, ob bei Netzwerkfehlern die letzten bekannten Werte beibehalten werden sollen.",
         "data": {
           "scan_interval": "Abrufintervall (Sekunden)",
-          "retain_state": "Letzte bekannte Zustände bei Netzwerk-Timeout beibehalten"
+          "retain_state": "Letzte bekannte Zustände bei Netzwerk-Timeout beibehalten",
+          "aqi_enabled": "Luftqualitätsindex-Sensor aktivieren",
+          "aqi_system": "Luftqualitätsindex-Standard"
         }
       }
     },
@@ -53,6 +54,8 @@
           "pull_enabled": "Pull-Modus aktivieren (Messwerte abrufen)",
           "scan_interval": "Abrufintervall (Sekunden)",
           "retain_state": "Letzte bekannte Zustände bei Netzwerk-Timeout beibehalten",
+          "aqi_enabled": "Luftqualitätsindex-Sensor aktivieren",
+          "aqi_system": "Luftqualitätsindex-Standard",
           "push_enabled": "Push-Modus aktivieren (Lokale Messwerte exportieren)",
           "api_key": "openSenseMap API-Key (Erforderlich für Push)",
           "push_interval": "Minimales Sendeintervall (Sekunden)"
@@ -67,13 +70,15 @@
       }
     },
     "error": {
-      "api_key_required": "API-Key ist erforderlich, um den Push-Modus zu aktivieren."
+      "api_key_required": "API-Key ist erforderlich, um den Push-Modus zu aktivieren.",
+      "cannot_connect": "Verbindung zu openSenseMap-API fehlgeschlagen. Bitte überprüfe deine Internetverbindung.",
+      "select_at_least_one_mode": "Du musst mindestens einen Modus auswählen: Pull-Modus oder Push-Modus."
     }
   },
   "entity": {
     "sensor": {
-      "last_successful_update": {
-        "name": "Letztes erfolgreiches Update"
+      "aqi": {
+        "name": "Luftqualitätsindex"
       }
     }
   }

@@ -20,24 +20,36 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+import json
+import math
 import socket
-from typing import TYPE_CHECKING, Any, override
+from typing import TYPE_CHECKING, override
 
 import aiohttp
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .aqi import (
+    compute_aqi,
+    find_pm_values,
+)
 from .const import (
+    CONF_AQI_ENABLED,
+    CONF_AQI_SYSTEM,
     CONF_RETAIN_STATE,
     CONF_SCAN_INTERVAL,
     CONF_STATION_ID,
+    DEFAULT_AQI_ENABLED,
+    DEFAULT_AQI_SYSTEM,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     LOGGER,
+    USER_AGENT,
 )
 
 if TYPE_CHECKING:
@@ -59,6 +71,18 @@ class OpenSenseMapSensorData:
 
 
 @dataclass
+class OpenSenseMapAqiData:
+    """Locally computed Air Quality Index for a station (InstantCast)."""
+
+    value: float | None  # Numeric index (None for qualitative EU EAQI bands)
+    label: str  # e.g. "Good", "Moderate"
+    color_hex: str  # e.g. "#00E400"
+    system: str  # AQI system code, e.g. "US_EPA"
+    pm25_value: float | None
+    pm10_value: float | None
+
+
+@dataclass
 class OpenSenseMapStationData:
     """Structure representing a complete openSenseMap station state."""
 
@@ -68,6 +92,7 @@ class OpenSenseMapStationData:
     model: str | None
     coordinates: list[float] | None
     sensors: dict[str, OpenSenseMapSensorData]  # Map of sensor_id -> OpenSenseMapSensorData
+    aqi: OpenSenseMapAqiData | None = None
 
 
 class OpenSenseMapCoordinator(DataUpdateCoordinator[OpenSenseMapStationData]):
@@ -105,25 +130,47 @@ class OpenSenseMapCoordinator(DataUpdateCoordinator[OpenSenseMapStationData]):
         session = async_get_clientsession(self.hass)
 
         try:
-            async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as response:
+            async with session.get(
+                url,
+                headers={"User-Agent": USER_AGENT},
+                timeout=aiohttp.ClientTimeout(total=10),
+            ) as response:
                 if response.status == 404:
                     raise UpdateFailed(f"openSenseMap station {self.station_id} not found")
                 if response.status != 200:
-                    raise UpdateFailed(f"HTTP error {response.status} fetching station data")
+                    raise aiohttp.ClientResponseError(
+                        response.request_info,
+                        response.history,
+                        status=response.status,
+                        message=f"HTTP {response.status} fetching station data",
+                    )
                 data = await response.json()
 
-        except (asyncio.TimeoutError, aiohttp.ClientError, socket.gaierror) as err:
+        except (
+            asyncio.TimeoutError,
+            aiohttp.ClientError,
+            socket.gaierror,
+            json.JSONDecodeError,
+            ValueError,
+        ) as err:
             # Fallback to last known states if retain_state option is enabled
-            retain_state = self.config_entry.options.get(CONF_RETAIN_STATE, False)
+            retain_state = self.config_entry.options.get(
+                CONF_RETAIN_STATE,
+                self.config_entry.data.get(CONF_RETAIN_STATE, False),
+            )
             if retain_state and self.last_known_data is not None:
                 LOGGER.warning(
                     "Error connecting to openSenseMap API: %s. Retaining last known sensor states.",
                     err,
                 )
-                self._fire_logbook_entry(f"Connection failed ({err}). Retained cached sensor states.")
+                if not self._last_update_failed:
+                    self._fire_logbook_entry(
+                        f"Connection failed ({err}). Retained cached sensor states."
+                    )
                 self._last_update_failed = True
                 return self.last_known_data
-            self._fire_logbook_entry(f"Failed to communicate with openSenseMap API: {err}")
+            if not self._last_update_failed:
+                self._fire_logbook_entry(f"Failed to communicate with openSenseMap API: {err}")
             self._last_update_failed = True
             raise UpdateFailed(f"Error communicating with openSenseMap API: {err}") from err
 
@@ -153,8 +200,10 @@ class OpenSenseMapCoordinator(DataUpdateCoordinator[OpenSenseMapStationData]):
             value: float | None = None
             if raw_value is not None:
                 try:
-                    value = float(raw_value)
-                except ValueError:
+                    parsed_value = float(raw_value)
+                    if math.isfinite(parsed_value):
+                        value = parsed_value
+                except (TypeError, ValueError):
                     LOGGER.warning("Could not convert sensor value '%s' to float", raw_value)
 
             # Parse created_at to a timezone-aware datetime object
@@ -178,6 +227,7 @@ class OpenSenseMapCoordinator(DataUpdateCoordinator[OpenSenseMapStationData]):
             model=model,
             coordinates=coordinates,
             sensors=sensors_dict,
+            aqi=self._compute_aqi(sensors_dict),
         )
 
         if self._last_update_failed:
@@ -188,22 +238,51 @@ class OpenSenseMapCoordinator(DataUpdateCoordinator[OpenSenseMapStationData]):
         self.last_update_success_time = dt_util.utcnow()
         return station_data
 
+    def _compute_aqi(
+        self, sensors_dict: dict[str, OpenSenseMapSensorData]
+    ) -> OpenSenseMapAqiData | None:
+        """Compute the local Air Quality Index from PM readings (InstantCast)."""
+        aqi_enabled = self.config_entry.options.get(
+            CONF_AQI_ENABLED,
+            self.config_entry.data.get(CONF_AQI_ENABLED, DEFAULT_AQI_ENABLED),
+        )
+        if not aqi_enabled:
+            return None
+        system = self.config_entry.options.get(
+            CONF_AQI_SYSTEM,
+            self.config_entry.data.get(CONF_AQI_SYSTEM, DEFAULT_AQI_SYSTEM),
+        )
+        pm25_value, pm10_value = find_pm_values(
+            (sensor.title, sensor.unit, sensor.value)
+            for sensor in sensors_dict.values()
+        )
+        if pm25_value is None and pm10_value is None:
+            return None
+        result = compute_aqi(pm25_value, pm10_value, system)
+        if result is None or not result.available:
+            return None
+        return OpenSenseMapAqiData(
+            value=result.value,
+            label=result.label,
+            color_hex=result.color_hex,
+            system=system,
+            pm25_value=pm25_value,
+            pm10_value=pm10_value,
+        )
+
     def _fire_logbook_entry(self, message: str) -> None:
         """Fire a logbook entry event associated with the station."""
         try:
-            from homeassistant.helpers import entity_registry as er
             entity_reg = er.async_get(self.hass)
             entries = er.async_entries_for_config_entry(entity_reg, self.config_entry.entry_id)
-            
-            # Prefer the last update sensor
-            target_unique_id = f"opensensemap_last_successful_update_{self.station_id}"
-            entity_id = next(
-                (e.entity_id for e in entries if e.unique_id == target_unique_id), 
-                next((e.entity_id for e in entries), None)
+            entity_id = next((e.entity_id for e in entries), None)
+
+            name = (
+                self.last_known_data.name
+                if self.last_known_data
+                else f"openSenseMap Station {self.station_id}"
             )
-            
-            name = self.last_known_data.name if self.last_known_data else f"openSenseMap Station {self.station_id}"
-            
+
             event_data = {
                 "name": name,
                 "message": message,
@@ -211,7 +290,7 @@ class OpenSenseMapCoordinator(DataUpdateCoordinator[OpenSenseMapStationData]):
             }
             if entity_id:
                 event_data["entity_id"] = entity_id
-                
+
             self.hass.bus.async_fire("logbook_entry", event_data)
         except Exception as err:
             LOGGER.warning("Failed to fire logbook entry: %s", err)

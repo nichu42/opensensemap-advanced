@@ -17,61 +17,113 @@
 
 from __future__ import annotations
 
-from typing import override
+from typing import Any, override
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
     SensorStateClass,
 )
+from homeassistant.const import (
+    CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+    CONCENTRATION_PARTS_PER_MILLION,
+    LIGHT_LUX,
+    PERCENTAGE,
+    UnitOfPressure,
+    UnitOfSpeed,
+    UnitOfTemperature,
+)
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
+from .aqi import AQI_SYSTEMS, has_pm_sensor
+from .const import CONF_AQI_ENABLED, CONF_STATION_ID, DEFAULT_AQI_ENABLED, DOMAIN
 from .coordinator import OpenSenseMapConfigEntry, OpenSenseMapCoordinator
 
 
-def _determine_device_class(title: str, unit: str) -> SensorDeviceClass | None:
-    """Helper to dynamically map sensor titles/units to Home Assistant device classes."""
+def _determine_device_class_and_unit(
+    title: str, unit: str
+) -> tuple[SensorDeviceClass | None, str | None]:
+    """Map sensor titles/units to Home Assistant device classes and valid canonical units.
+
+    Only returns a SensorDeviceClass when the unit can be normalized to a unit
+    accepted by Home Assistant for that device class, preventing ValueError
+    crashes on unusual station unit strings.
+    """
     title_lower = title.lower()
-    unit_lower = unit.lower().strip()
+    raw_unit = unit.strip()
+    unit_lower = raw_unit.lower()
 
     # Temperature mapping
-    if unit_lower in ("°c", "c", "°f", "f", "k") or "temperatur" in title_lower:
-        return SensorDeviceClass.TEMPERATURE
+    if unit_lower in ("°c", "c", "degc", "celsius"):
+        return SensorDeviceClass.TEMPERATURE, UnitOfTemperature.CELSIUS
+    if unit_lower in ("°f", "f", "degf", "fahrenheit"):
+        return SensorDeviceClass.TEMPERATURE, UnitOfTemperature.FAHRENHEIT
+    if unit_lower in ("k", "kelvin") and (
+        "temp" in title_lower or unit_lower == "kelvin"
+    ):
+        return SensorDeviceClass.TEMPERATURE, UnitOfTemperature.KELVIN
 
     # Humidity mapping
-    if unit_lower == "%" and ("humidity" in title_lower or "feuchte" in title_lower or "feuchtigkeit" in title_lower):
-        return SensorDeviceClass.HUMIDITY
+    if unit_lower in ("%", "percent", "% rh", "%rh") and (
+        "humidity" in title_lower
+        or "feuchte" in title_lower
+        or "feuchtigkeit" in title_lower
+    ):
+        return SensorDeviceClass.HUMIDITY, PERCENTAGE
 
     # Atmospheric Pressure mapping
-    if unit_lower in ("hpa", "pa", "bar", "mbar", "kpa") or "pressure" in title_lower or "luftdruck" in title_lower:
-        return SensorDeviceClass.PRESSURE
+    pressure_units = {
+        "hpa": UnitOfPressure.HPA,
+        "pa": UnitOfPressure.PA,
+        "kpa": UnitOfPressure.KPA,
+        "bar": UnitOfPressure.BAR,
+        "mbar": UnitOfPressure.MBAR,
+        "psi": UnitOfPressure.PSI,
+    }
+    if unit_lower in pressure_units:
+        return SensorDeviceClass.PRESSURE, pressure_units[unit_lower]
 
     # Illuminance mapping
-    if unit_lower in ("lx", "lux") or "illuminance" in title_lower or "helligkeit" in title_lower or "licht" in title_lower:
-        return SensorDeviceClass.ILLUMINANCE
+    if unit_lower in ("lx", "lux"):
+        return SensorDeviceClass.ILLUMINANCE, LIGHT_LUX
 
-    # Particulate Matter mapping
-    if "µg/m³" in unit_lower or "ug/m³" in unit_lower or "g/m³" in unit_lower:
-        if "pm2.5" in title_lower or "pm25" in title_lower or "pm2_5" in title_lower:
-            return SensorDeviceClass.PM25
-        if "pm10" in title_lower:
-            return SensorDeviceClass.PM10
-        if "pm1" in title_lower:
-            return SensorDeviceClass.PM1
+    # Particulate Matter mapping (handles both U+00B5 micro sign and U+03BC Greek mu)
+    if unit_lower in ("µg/m³", "μg/m³", "ug/m³", "µg/m3", "μg/m3", "ug/m3"):
+        if (
+            "pm2.5" in title_lower
+            or "pm25" in title_lower
+            or "pm2_5" in title_lower
+            or "pm 2.5" in title_lower
+        ):
+            return SensorDeviceClass.PM25, CONCENTRATION_MICROGRAMS_PER_CUBIC_METER
+        if "pm10" in title_lower or "pm 10" in title_lower:
+            return SensorDeviceClass.PM10, CONCENTRATION_MICROGRAMS_PER_CUBIC_METER
+        if "pm1" in title_lower or "pm 1" in title_lower:
+            return SensorDeviceClass.PM1, CONCENTRATION_MICROGRAMS_PER_CUBIC_METER
 
     # Carbon Dioxide mapping
     if unit_lower == "ppm" and "co2" in title_lower:
-        return SensorDeviceClass.CO2
+        return SensorDeviceClass.CO2, CONCENTRATION_PARTS_PER_MILLION
 
     # Wind Speed mapping
-    if unit_lower in ("m/s", "km/h", "mph", "kts") or "windgeschwindigkeit" in title_lower or "wind speed" in title_lower:
-        return SensorDeviceClass.WIND_SPEED
+    wind_units = {
+        "m/s": UnitOfSpeed.METERS_PER_SECOND,
+        "km/h": UnitOfSpeed.KILOMETERS_PER_HOUR,
+        "kmh": UnitOfSpeed.KILOMETERS_PER_HOUR,
+        "mph": UnitOfSpeed.MILES_PER_HOUR,
+        "kts": UnitOfSpeed.KNOTS,
+        "kn": UnitOfSpeed.KNOTS,
+        "kt": UnitOfSpeed.KNOTS,
+        "knots": UnitOfSpeed.KNOTS,
+    }
+    if unit_lower in wind_units:
+        return SensorDeviceClass.WIND_SPEED, wind_units[unit_lower]
 
-    return None
+    return None, raw_unit or None
 
 
 async def async_setup_entry(
@@ -89,10 +141,30 @@ async def async_setup_entry(
         return
 
     # Add entities for all sensors configured on the station
-    entities = [
+    entities: list[SensorEntity] = [
         OpenSenseMapSensor(coordinator, sensor_id)
         for sensor_id in coordinator.data.sensors
     ]
+
+    # Add the locally computed Air Quality Index sensor when enabled and PM sensors exist
+    aqi_enabled = entry.options.get(
+        CONF_AQI_ENABLED,
+        entry.data.get(CONF_AQI_ENABLED, DEFAULT_AQI_ENABLED),
+    )
+    station_has_pm = has_pm_sensor(
+        sensor.title for sensor in coordinator.data.sensors.values()
+    )
+    if aqi_enabled and (coordinator.data.aqi is not None or station_has_pm):
+        entities.append(OpenSenseMapAqiSensor(coordinator))
+    elif not aqi_enabled:
+        # Clean up previously created AQI entity if the user disabled it in options
+        entity_reg = er.async_get(hass)
+        aqi_unique_id = f"opensensemap_aqi_{entry.data[CONF_STATION_ID]}"
+        if existing_entity_id := entity_reg.async_get_entity_id(
+            "sensor", DOMAIN, aqi_unique_id
+        ):
+            entity_reg.async_remove(existing_entity_id)
+
     async_add_entities(entities)
 
 
@@ -113,8 +185,11 @@ class OpenSenseMapSensor(CoordinatorEntity[OpenSenseMapCoordinator], SensorEntit
         # Populate static attributes from the initial fetch configurations
         sensor_config = coordinator.data.sensors[sensor_id]
         self._attr_name = sensor_config.title
-        self._attr_native_unit_of_measurement = sensor_config.unit or None
-        self._attr_device_class = _determine_device_class(sensor_config.title, sensor_config.unit)
+        device_class, normalized_unit = _determine_device_class_and_unit(
+            sensor_config.title, sensor_config.unit
+        )
+        self._attr_device_class = device_class
+        self._attr_native_unit_of_measurement = normalized_unit
         self._attr_state_class = SensorStateClass.MEASUREMENT
 
     @property
@@ -144,6 +219,60 @@ class OpenSenseMapSensor(CoordinatorEntity[OpenSenseMapCoordinator], SensorEntit
     @override
     def device_info(self) -> DeviceInfo:
         """Return device details linking all sensors to a single station device."""
+        return DeviceInfo(
+            identifiers={(DOMAIN, self.coordinator.station_id)},
+            name=self.coordinator.data.name,
+            model=self.coordinator.data.model,
+            manufacturer="openSenseMap",
+            configuration_url=f"https://opensensemap.org/explore/{self.coordinator.station_id}",
+        )
+
+
+class OpenSenseMapAqiSensor(CoordinatorEntity[OpenSenseMapCoordinator], SensorEntity):
+    """Virtual sensor for the locally computed Air Quality Index (InstantCast)."""
+
+    _attr_attribution = "AQI computed locally from openSenseMap PM readings"
+    _attr_has_entity_name = True
+    _attr_translation_key = "aqi"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator: OpenSenseMapCoordinator) -> None:
+        """Initialize the AQI sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"opensensemap_aqi_{coordinator.station_id}"
+        device_class = getattr(SensorDeviceClass, "AQI", None)
+        if device_class is not None:
+            self._attr_device_class = device_class
+
+    @property
+    @override
+    def native_value(self) -> int | None:
+        """Return the numeric AQI (None for qualitative EU EAQI bands)."""
+        aqi = self.coordinator.data.aqi
+        if aqi is None or aqi.value is None:
+            return None
+        return int(aqi.value + 0.5)
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return AQI band details."""
+        aqi = self.coordinator.data.aqi
+        if aqi is None:
+            return {}
+        return {
+            "aqi_label": aqi.label,
+            "aqi_system": AQI_SYSTEMS.get(aqi.system, aqi.system),
+            "aqi_color": aqi.color_hex,
+            "pm25_value": aqi.pm25_value,
+            "pm10_value": aqi.pm10_value,
+            "last_successful_update": self.coordinator.last_update_success_time,
+        }
+
+    @property
+    @override
+    def device_info(self) -> DeviceInfo:
+        """Return device details linking the AQI sensor to the station device."""
         return DeviceInfo(
             identifiers={(DOMAIN, self.coordinator.station_id)},
             name=self.coordinator.data.name,

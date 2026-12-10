@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 import json
+import math
 from typing import Any
 
 import aiohttp
@@ -27,10 +28,18 @@ import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 
-from .const import CONF_PUSH_INTERVAL, CONF_STATION_ID, DEFAULT_PUSH_INTERVAL, DOMAIN, LOGGER
+from .const import (
+    CONF_PUSH_INTERVAL,
+    CONF_STATION_ID,
+    DEFAULT_PUSH_INTERVAL,
+    DOMAIN,
+    LOGGER,
+    USER_AGENT,
+)
 from .coordinator import OpenSenseMapCoordinator
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
@@ -173,6 +182,9 @@ class OpenSenseMapPushManager:
             # Skip if the state is not a parseable number
             return
 
+        if not math.isfinite(value):
+            return
+
         sensor_id = self._mappings.get(entity_id)
         if not sensor_id:
             return
@@ -200,6 +212,7 @@ class OpenSenseMapPushManager:
         headers = {
             "Authorization": self._api_key,
             "Content-Type": "application/json",
+            "User-Agent": USER_AGENT,
         }
         session = async_get_clientsession(self._hass)
 
@@ -209,7 +222,7 @@ class OpenSenseMapPushManager:
             async with session.post(
                 url, json=payload, headers=headers, timeout=aiohttp.ClientTimeout(total=10)
             ) as response:
-                if response.status == 201 or response.status == 200:
+                if response.status in (200, 201):
                     LOGGER.info(
                         "Successfully uploaded %d measurements to openSenseMap station %s",
                         len(payload),
@@ -219,33 +232,28 @@ class OpenSenseMapPushManager:
                         self._fire_logbook_entry("Push connection restored. Successfully uploaded measurements.")
                         self._last_push_failed = False
                 else:
-                    text = await response.text()
+                    text = (await response.text())[:200]
                     LOGGER.error(
                         "Error uploading data (HTTP %d): %s",
                         response.status,
                         text,
                     )
-                    self._fire_logbook_entry(f"Error uploading measurements (HTTP {response.status}): {text}")
+                    if not self._last_push_failed:
+                        self._fire_logbook_entry(f"Error uploading measurements (HTTP {response.status}): {text}")
                     self._last_push_failed = True
         except Exception as err:
             LOGGER.error("Failed to push data to openSenseMap API: %s", err)
-            self._fire_logbook_entry(f"Failed to push data to openSenseMap API: {err}")
+            if not self._last_push_failed:
+                self._fire_logbook_entry(f"Failed to push data to openSenseMap API: {err}")
             self._last_push_failed = True
 
     def _fire_logbook_entry(self, message: str) -> None:
         """Fire a logbook entry event associated with the push exporter."""
         try:
-            from homeassistant.helpers import entity_registry as er
             entity_reg = er.async_get(self._hass)
             entries = er.async_entries_for_config_entry(entity_reg, self._config_entry.entry_id)
-            
-            # Prefer the last update sensor if available, otherwise pick the first entity
-            target_unique_id = f"opensensemap_last_successful_update_{self._station_id}"
-            entity_id = next(
-                (e.entity_id for e in entries if e.unique_id == target_unique_id), 
-                next((e.entity_id for e in entries), None)
-            )
-            
+            entity_id = next((e.entity_id for e in entries), None)
+
             event_data = {
                 "name": f"senseBox Exporter ({self._station_id})",
                 "message": message,
@@ -253,7 +261,7 @@ class OpenSenseMapPushManager:
             }
             if entity_id:
                 event_data["entity_id"] = entity_id
-                
+
             self._hass.bus.async_fire("logbook_entry", event_data)
         except Exception as err:
             LOGGER.warning("Failed to fire logbook entry for push exporter: %s", err)
