@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Bienvenue sur openSenseMap Advanced",
-        "description": "Choisissez comment configurer votre station openSenseMap (senseBox) :\n\n• **Mode Pull (Moniteur) :** Récupère périodiquement les mesures environnementales de votre station et crée des entités de capteur dans Home Assistant.\n• **Mode Push (Exportateur) :** Envoie les états des capteurs locaux de Home Assistant directement vers votre openSenseMap Box.\n\n*Astuce : vous pouvez trouver votre Box ID dans l'URL de la page de votre station sur [openSenseMap](https://opensensemap.org) (par exemple, la chaîne alphanumérique à la fin de l'URL).*\n\nBesoin d'aide ou vous souhaitez signaler un problème ? Visitez le [dépôt openSenseMap Advanced](https://github.com/nichu42/opensensemap-advanced).",
+        "description": "Choisissez comment configurer votre station openSenseMap (senseBox) :\n\n• **Mode Pull (Moniteur) :** Récupère périodiquement les mesures environnementales de votre station et crée des entités de capteur dans Home Assistant.\n• **Mode Push (Exportateur) :** Envoie les états des capteurs locaux de Home Assistant directement vers votre openSenseMap Box.\n\n*Astuce : vous pouvez trouver votre Box ID dans l'URL de la page de votre station sur [openSenseMap]({opensensemap_url}) (par exemple, la chaîne alphanumérique à la fin de l'URL).*\n\nBesoin d'aide ou vous souhaitez signaler un problème ? Visitez le [dépôt openSenseMap Advanced]({repo_url}).",
         "data": {
           "station_id": "ID de la Station (ID senseBox)",
           "pull_enabled": "Activer le mode Pull (Moniteur)",
@@ -12,7 +12,7 @@
       },
       "push_api_key": {
         "title": "Configurer la clé API de Push",
-        "description": "Pour télécharger des mesures, tu dois avoir un compte openSenseMap et une senseBox enregistrée :\n\n1. Enregistre un compte sur [opensensemap.org/account/register](https://opensensemap.org/account/register).\n2. Enregistre une nouvelle senseBox dans ton tableau de bord.\n3. Sous **Matériel (Hardware)**, sélectionne ton modèle. **Pour télécharger des capteurs Home Assistant génériques** (comme Zigbee ou ESPHome), choisis **Configuration manuelle** et définis manuellement les capteurs que tu souhaites exporter (par exemple, titre 'Temperature', unité '°C').\n4. Copie la clé API depuis ton profil openSenseMap et colle-la ci-dessous :",
+        "description": "Pour télécharger des mesures, tu dois avoir un compte openSenseMap et une senseBox enregistrée :\n\n1. Enregistre un compte sur [opensensemap.org/account/register]({register_url}).\n2. Enregistre une nouvelle senseBox dans ton tableau de bord.\n3. Sous **Matériel (Hardware)**, sélectionne ton modèle. **Pour télécharger des capteurs Home Assistant génériques** (comme Zigbee ou ESPHome), choisis **Configuration manuelle** et définis manuellement les capteurs que tu souhaites exporter (par exemple, titre 'Temperature', unité '°C').\n4. Copie la clé API depuis ton profil openSenseMap et colle-la ci-dessous :",
         "data": {
           "api_key": "Clé API openSenseMap"
         }

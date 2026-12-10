@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Willkommen bei openSenseMap Advanced",
-        "description": "Wähle aus, wie du deine openSenseMap-Station (senseBox) konfigurieren möchtest:\n\n• **Pull-Modus (Monitor):** Ruft in regelmäßigen Abständen Umweltmesswerte von deiner Station ab und erstellt Sensor-Entitäten in Home Assistant.\n• **Push-Modus (Exporter):** Sendet lokale Home Assistant-Sensorzustände direkt an deine openSenseMap-Box.\n\n*Tipp: Du findest deine Box-ID in der URL der Stationsseite auf [openSenseMap](https://opensensemap.org) (z. B. die alphanumerische Zeichenkette am Ende der URL).*\n\nDu brauchst Hilfe oder möchtest ein Problem melden? Besuche das [openSenseMap Advanced Repository](https://github.com/nichu42/opensensemap-advanced).",
+        "description": "Wähle aus, wie du deine openSenseMap-Station (senseBox) konfigurieren möchtest:\n\n• **Pull-Modus (Monitor):** Ruft in regelmäßigen Abständen Umweltmesswerte von deiner Station ab und erstellt Sensor-Entitäten in Home Assistant.\n• **Push-Modus (Exporter):** Sendet lokale Home Assistant-Sensorzustände direkt an deine openSenseMap-Box.\n\n*Tipp: Du findest deine Box-ID in der URL der Stationsseite auf [openSenseMap]({opensensemap_url}) (z. B. die alphanumerische Zeichenkette am Ende der URL).*\n\nDu brauchst Hilfe oder möchtest ein Problem melden? Besuche das [openSenseMap Advanced Repository]({repo_url}).",
         "data": {
           "station_id": "Station-ID (senseBox-ID)",
           "pull_enabled": "Pull-Modus aktivieren (Monitor)",
@@ -12,7 +12,7 @@
       },
       "push_api_key": {
         "title": "Push-API-Key konfigurieren",
-        "description": "Um Messwerte hochzuladen, benötigst du ein openSenseMap-Konto und eine registrierte senseBox:\n\n1. Registriere ein Konto auf [opensensemap.org/account/register](https://opensensemap.org/account/register).\n2. Registriere eine neue senseBox in deinem Dashboard.\n3. Wähle unter **Hardware** dein Modell aus. **Um generische Home Assistant-Sensoren** (wie Zigbee oder ESPHome) hochzuladen, wähle **Manuelle Konfiguration** und definiere die Sensoren, die du exportieren möchtest (z. B. Titel 'Temperatur', Einheit '°C').\n4. Kopiere den API-Key aus deinem openSenseMap-Profil und füge ihn unten ein:",
+        "description": "Um Messwerte hochzuladen, benötigst du ein openSenseMap-Konto und eine registrierte senseBox:\n\n1. Registriere ein Konto auf [opensensemap.org/account/register]({register_url}).\n2. Registriere eine neue senseBox in deinem Dashboard.\n3. Wähle unter **Hardware** dein Modell aus. **Um generische Home Assistant-Sensoren** (wie Zigbee oder ESPHome) hochzuladen, wähle **Manuelle Konfiguration** und definiere die Sensoren, die du exportieren möchtest (z. B. Titel 'Temperatur', Einheit '°C').\n4. Kopiere den API-Key aus deinem openSenseMap-Profil und füge ihn unten ein:",
         "data": {
           "api_key": "openSenseMap API-Key"
         }

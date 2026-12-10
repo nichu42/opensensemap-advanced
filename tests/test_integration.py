@@ -314,7 +314,10 @@ class TestManifestAndTranslations(unittest.TestCase):
         base = json.loads((COMPONENT / "strings.json").read_text(encoding="utf-8"))
         base_keys = leaf_keys(base)
         for trans_path in sorted(glob.glob(str(COMPONENT / "translations" / "*.json"))):
-            trans = json.loads(Path(trans_path).read_text(encoding="utf-8"))
+            raw = Path(trans_path).read_text(encoding="utf-8")
+            self.assertNotIn("http://", raw, f"Hardcoded URL in {trans_path}")
+            self.assertNotIn("https://", raw, f"Hardcoded URL in {trans_path}")
+            trans = json.loads(raw)
             self.assertEqual(leaf_keys(trans), base_keys, f"Key mismatch in {trans_path}")
 
 

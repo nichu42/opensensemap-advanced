@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Witamy w openSenseMap Advanced",
-        "description": "Wybierz, jak chcesz skonfigurować swoją stację openSenseMap (senseBox):\n\n• **Tryb Pull (Monitor):** Okresowo pobiera pomiary środowiskowe ze stacji i tworzy encje czujników w Home Assistant.\n• **Tryb Push (Eksporter):** Wysyła stany lokalnych czujników Home Assistant bezpośrednio do Twojej openSenseMap Box.\n\n*Wskazówka: Box ID znajdziesz w adresie URL strony swojej stacji na [openSenseMap](https://opensensemap.org) (np. alfanumeryczny ciąg znaków na końcu adresu URL).*\n\nPotrzebujesz pomocy lub chcesz zgłosić problem? Odwiedź [repozytorium openSenseMap Advanced](https://github.com/nichu42/opensensemap-advanced).",
+        "description": "Wybierz, jak chcesz skonfigurować swoją stację openSenseMap (senseBox):\n\n• **Tryb Pull (Monitor):** Okresowo pobiera pomiary środowiskowe ze stacji i tworzy encje czujników w Home Assistant.\n• **Tryb Push (Eksporter):** Wysyła stany lokalnych czujników Home Assistant bezpośrednio do Twojej openSenseMap Box.\n\n*Wskazówka: Box ID znajdziesz w adresie URL strony swojej stacji na [openSenseMap]({opensensemap_url}) (np. alfanumeryczny ciąg znaków na końcu adresu URL).*\n\nPotrzebujesz pomocy lub chcesz zgłosić problem? Odwiedź [repozytorium openSenseMap Advanced]({repo_url}).",
         "data": {
           "station_id": "Identyfikator stacji (senseBox ID)",
           "pull_enabled": "Włącz tryb Pull (Monitorowanie)",
@@ -12,7 +12,7 @@
       },
       "push_api_key": {
         "title": "Skonfiguruj klucz API dla trybu Push",
-        "description": "Aby przesyłać pomiary, potrzebujesz konta openSenseMap oraz zarejestrowanej stacji senseBox:\n\n1. Zarejestruj konto na stronie [opensensemap.org/account/register](https://opensensemap.org/account/register).\n2. Zarejestruj nową stację senseBox w swoim panelu.\n3. W sekcji **Sprzęt (Hardware)** wybierz swój model. **Aby przesyłać dane z dowolnych czujników Home Assistant** (np. Zigbee lub ESPHome), wybierz **Konfiguracja ręczna (Manual configuration)** i zdefiniuj ręcznie czujniki, które chcesz eksportować (np. nazwa 'Temperatur', jednostka '°C').\n4. Skopiuj klucz API ze swojego profilu openSenseMap i wklej go poniżej:",
+        "description": "Aby przesyłać pomiary, potrzebujesz konta openSenseMap oraz zarejestrowanej stacji senseBox:\n\n1. Zarejestruj konto na stronie [opensensemap.org/account/register]({register_url}).\n2. Zarejestruj nową stację senseBox w swoim panelu.\n3. W sekcji **Sprzęt (Hardware)** wybierz swój model. **Aby przesyłać dane z dowolnych czujników Home Assistant** (np. Zigbee lub ESPHome), wybierz **Konfiguracja ręczna (Manual configuration)** i zdefiniuj ręcznie czujniki, które chcesz eksportować (np. nazwa 'Temperatur', jednostka '°C').\n4. Skopiuj klucz API ze swojego profilu openSenseMap i wklej go poniżej:",
         "data": {
           "api_key": "Klucz API openSenseMap"
         }

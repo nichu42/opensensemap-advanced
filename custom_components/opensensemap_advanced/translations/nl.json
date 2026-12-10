@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Welkom bij openSenseMap Advanced",
-        "description": "Kies hoe je je openSenseMap-station (senseBox) wilt configureren:\n\n• **Pull-modus (Monitor):** Haalt periodiek omgevingsmetingen op van je station en maakt sensor-entiteiten in Home Assistant.\n• **Push-modus (Exporteur):** Verstuurt lokale Home Assistant-sensorstatussen rechtstreeks naar je openSenseMap Box.\n\n*Tip: Je kunt je Box ID vinden in de URL van de pagina van je station op [openSenseMap](https://opensensemap.org) (bijvoorbeeld de alfanumerieke reeks aan het einde van de URL).*\n\nHulp nodig of een probleem melden? Bezoek de [openSenseMap Advanced-repository](https://github.com/nichu42/opensensemap-advanced).",
+        "description": "Kies hoe je je openSenseMap-station (senseBox) wilt configureren:\n\n• **Pull-modus (Monitor):** Haalt periodiek omgevingsmetingen op van je station en maakt sensor-entiteiten in Home Assistant.\n• **Push-modus (Exporteur):** Verstuurt lokale Home Assistant-sensorstatussen rechtstreeks naar je openSenseMap Box.\n\n*Tip: Je kunt je Box ID vinden in de URL van de pagina van je station op [openSenseMap]({opensensemap_url}) (bijvoorbeeld de alfanumerieke reeks aan het einde van de URL).*\n\nHulp nodig of een probleem melden? Bezoek de [openSenseMap Advanced-repository]({repo_url}).",
         "data": {
           "station_id": "Station-ID (senseBox-ID)",
           "pull_enabled": "Pull-modus inschakelen (Monitor)",
@@ -12,7 +12,7 @@
       },
       "push_api_key": {
         "title": "Push API-sleutel configureren",
-        "description": "Om metingen te uploaden heb je een openSenseMap-account en een geregistreerde senseBox nodig:\n\n1. Registreer een account op [opensensemap.org/account/register](https://opensensemap.org/account/register).\n2. Registreer een nieuwe senseBox in je dashboard.\n3. Selecteer je model onder **Hardware**. **Kies Handmatige configuratie (Manual configuration) om generieke Home Assistant-sensoren te uploaden** (zoals Zigbee of ESPHome) en definieer handmatig de sensoren die je wilt exporteren (bijv. titel 'Temperatuur', eenheid '°C').\n4. Kopieer de API-sleutel uit je openSenseMap-profiel en plak deze hieronder:",
+        "description": "Om metingen te uploaden heb je een openSenseMap-account en een geregistreerde senseBox nodig:\n\n1. Registreer een account op [opensensemap.org/account/register]({register_url}).\n2. Registreer een nieuwe senseBox in je dashboard.\n3. Selecteer je model onder **Hardware**. **Kies Handmatige configuratie (Manual configuration) om generieke Home Assistant-sensoren te uploaden** (zoals Zigbee of ESPHome) en definieer handmatig de sensoren die je wilt exporteren (bijv. titel 'Temperatuur', eenheid '°C').\n4. Kopieer de API-sleutel uit je openSenseMap-profiel en plak deze hieronder:",
         "data": {
           "api_key": "openSenseMap API-sleutel"
         }

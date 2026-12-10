@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Vítejte v openSenseMap Advanced",
-        "description": "Vyberte, jak chcete nakonfigurovat svou openSenseMap stanici (senseBox):\n\n• **Režim Pull (Monitor):** Pravidelně načítá environmentální měření z vaší stanice a vytváří entitiy senzorů v Home Assistant.\n• **Režim Push (Exporter):** Odesílá stavy místních Home Assistant senzorů přímo do vaší openSenseMap Box.\n\n*Tip: ID své Boxu najdete v URL stránky stanice na [openSenseMap](https://opensensemap.org) (např. alfanumerický řetězec na konci URL).*\n\nPotřebujete pomoc nebo chcete nahlásit problém? Navštivte [openSenseMap Advanced repository](https://github.com/nichu42/opensensemap-advanced).",
+        "description": "Vyberte, jak chcete nakonfigurovat svou openSenseMap stanici (senseBox):\n\n• **Režim Pull (Monitor):** Pravidelně načítá environmentální měření z vaší stanice a vytváří entitiy senzorů v Home Assistant.\n• **Režim Push (Exporter):** Odesílá stavy místních Home Assistant senzorů přímo do vaší openSenseMap Box.\n\n*Tip: ID své Boxu najdete v URL stránky stanice na [openSenseMap]({opensensemap_url}) (např. alfanumerický řetězec na konci URL).*\n\nPotřebujete pomoc nebo chcete nahlásit problém? Navštivte [openSenseMap Advanced repository]({repo_url}).",
         "data": {
           "station_id": "ID stanice (senseBox ID)",
           "pull_enabled": "Povolit režim Pull (Monitorování)",
@@ -12,7 +12,7 @@
       },
       "push_api_key": {
         "title": "Nakonfigurovat API klíč pro Push",
-        "description": "Pro nahrávání měření potřebuješ účet openSenseMap a registrovaný senseBox:\n\n1. Zaregistruj si účet na [opensensemap.org/account/register](https://opensensemap.org/account/register).\n2. Ve svém přehledu zaregistruj nový senseBox.\n3. V části **Hardware** vyber svůj model. **Chceš-li nahrávat obecné senzory Home Assistant** (např. Zigbee nebo ESPHome), zvol **Ruční konfigurace (Manual configuration)** a ručně definuj senzory, které chceš exportovat (např. název 'Temperatur', jednotka '°C').\n4. Zkopíruj API klíč ze svého profilu openSenseMap a vlož jej níže:",
+        "description": "Pro nahrávání měření potřebuješ účet openSenseMap a registrovaný senseBox:\n\n1. Zaregistruj si účet na [opensensemap.org/account/register]({register_url}).\n2. Ve svém přehledu zaregistruj nový senseBox.\n3. V části **Hardware** vyber svůj model. **Chceš-li nahrávat obecné senzory Home Assistant** (např. Zigbee nebo ESPHome), zvol **Ruční konfigurace (Manual configuration)** a ručně definuj senzory, které chceš exportovat (např. název 'Temperatur', jednotka '°C').\n4. Zkopíruj API klíč ze svého profilu openSenseMap a vlož jej níže:",
         "data": {
           "api_key": "API klíč openSenseMap"
         }

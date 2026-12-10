@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Benvenuto in openSenseMap Advanced",
-        "description": "Scegli come configurare la tua stazione openSenseMap (senseBox):\n\n• **Modalità Pull (Monitor):** Recupera periodicamente le misurazioni ambientali dalla tua stazione e crea entità sensore in Home Assistant.\n• **Modalità Push (Esportatore):** Invia gli stati dei sensori locali di Home Assistant direttamente alla tua openSenseMap Box.\n\n*Suggerimento: puoi trovare il tuo Box ID nell'URL della pagina della tua stazione su [openSenseMap](https://opensensemap.org) (ad esempio, la stringa alfanumerica alla fine dell'URL).*\n\nHai bisogno di aiuto o vuoi segnalare un problema? Visita il [repository di openSenseMap Advanced](https://github.com/nichu42/opensensemap-advanced).",
+        "description": "Scegli come configurare la tua stazione openSenseMap (senseBox):\n\n• **Modalità Pull (Monitor):** Recupera periodicamente le misurazioni ambientali dalla tua stazione e crea entità sensore in Home Assistant.\n• **Modalità Push (Esportatore):** Invia gli stati dei sensori locali di Home Assistant direttamente alla tua openSenseMap Box.\n\n*Suggerimento: puoi trovare il tuo Box ID nell'URL della pagina della tua stazione su [openSenseMap]({opensensemap_url}) (ad esempio, la stringa alfanumerica alla fine dell'URL).*\n\nHai bisogno di aiuto o vuoi segnalare un problema? Visita il [repository di openSenseMap Advanced]({repo_url}).",
         "data": {
           "station_id": "ID Stazione (ID senseBox)",
           "pull_enabled": "Abilita Modalità Pull (Monitoraggio)",
@@ -12,7 +12,7 @@
       },
       "push_api_key": {
         "title": "Configura la chiave API di Push",
-        "description": "Per caricare le misurazioni, hai bisogno di un account openSenseMap e di una senseBox registrata:\n\n1. Registra un account su [opensensemap.org/account/register](https://opensensemap.org/account/register).\n2. Registra una nuova senseBox nella tua dashboard.\n3. Sotto **Hardware**, seleziona il tuo modello. **Per caricare sensori generici di Home Assistant** (come Zigbee o ESPHome), scegli **Configurazione manuale** e definisci manualmente i sensori che desideri esportare (ad es. titolo 'Temperatura', unità '°C').\n4. Copia la chiave API dal tuo profilo openSenseMap e incollala qui sotto:",
+        "description": "Per caricare le misurazioni, hai bisogno di un account openSenseMap e di una senseBox registrata:\n\n1. Registra un account su [opensensemap.org/account/register]({register_url}).\n2. Registra una nuova senseBox nella tua dashboard.\n3. Sotto **Hardware**, seleziona il tuo modello. **Per caricare sensori generici di Home Assistant** (come Zigbee o ESPHome), scegli **Configurazione manuale** e definisci manualmente i sensori che desideri esportare (ad es. titolo 'Temperatura', unità '°C').\n4. Copia la chiave API dal tuo profilo openSenseMap e incollala qui sotto:",
         "data": {
           "api_key": "Chiave API openSenseMap"
         }

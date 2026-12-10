@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Добре дошли в openSenseMap Advanced",
-        "description": "Изберете как искате да конфигурирате вашата openSenseMap станция (senseBox):\n\n• **Pull режим (Монитор):** Периодично извлича измервания на околната среда от вашата станция и създава сензорни обекти в Home Assistant.\n• **Push режим (Експортьор):** Изпраща състоянията на локалните Home Assistant сензори директно към вашата openSenseMap Box.\n\n*Съвет: Можете да намерите Box ID в URL адреса на страницата на вашата станция в [openSenseMap](https://opensensemap.org) (напр. буквено-цифровият низ в края на URL адреса).*\n\nИмате нужда от помощ или искате да съобщите за проблем? Посетете [openSenseMap Advanced хранилището](https://github.com/nichu42/opensensemap-advanced).",
+        "description": "Изберете как искате да конфигурирате вашата openSenseMap станция (senseBox):\n\n• **Pull режим (Монитор):** Периодично извлича измервания на околната среда от вашата станция и създава сензорни обекти в Home Assistant.\n• **Push режим (Експортьор):** Изпраща състоянията на локалните Home Assistant сензори директно към вашата openSenseMap Box.\n\n*Съвет: Можете да намерите Box ID в URL адреса на страницата на вашата станция в [openSenseMap]({opensensemap_url}) (напр. буквено-цифровият низ в края на URL адреса).*\n\nИмате нужда от помощ или искате да съобщите за проблем? Посетете [openSenseMap Advanced хранилището]({repo_url}).",
         "data": {
           "station_id": "Идентификатор на станцията (senseBox ID)",
           "pull_enabled": "Активиране на режим Pull (Мониторинг)",
@@ -12,7 +12,7 @@
       },
       "push_api_key": {
         "title": "Конфигуриране на API ключ за Push",
-        "description": "За да качваш измервания, се нуждаеш от акаунт в openSenseMap и регистриран senseBox:\n\n1. Регистрирай акаунт на [opensensemap.org/account/register](https://opensensemap.org/account/register).\n2. Регистрирай нов senseBox в твоето табло.\n3. В секция **Хардуер (Hardware)** избери твоя модел. **За качване на общи сензори от Home Assistant** (като Zigbee или ESPHome), избери **Ръчна конфигурация (Manual configuration)** и дефинирай ръчно сензорите, които искаш да експортираш (напр. заглавие 'Temperatur', мерна единица '°C').\n4. Копирай API ключа от твоя профил в openSenseMap и го постави по-долу:",
+        "description": "За да качваш измервания, се нуждаеш от акаунт в openSenseMap и регистриран senseBox:\n\n1. Регистрирай акаунт на [opensensemap.org/account/register]({register_url}).\n2. Регистрирай нов senseBox в твоето табло.\n3. В секция **Хардуер (Hardware)** избери твоя модел. **За качване на общи сензори от Home Assistant** (като Zigbee или ESPHome), избери **Ръчна конфигурация (Manual configuration)** и дефинирай ръчно сензорите, които искаш да експортираш (напр. заглавие 'Temperatur', мерна единица '°C').\n4. Копирай API ключа от твоя профил в openSenseMap и го постави по-долу:",
         "data": {
           "api_key": "API ключ за openSenseMap"
         }

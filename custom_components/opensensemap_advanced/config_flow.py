@@ -234,6 +234,10 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
                     vol.Required("push_enabled", default=self.push_enabled): bool,
                 }
             ),
+            description_placeholders={
+                "opensensemap_url": "https://opensensemap.org",
+                "repo_url": "https://github.com/nichu42/opensensemap-advanced",
+            },
             errors=errors,
         )
 
@@ -261,6 +265,9 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
                     ),
                 }
             ),
+            description_placeholders={
+                "register_url": "https://opensensemap.org/account/register",
+            },
             errors=errors,
         )
 

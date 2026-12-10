@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Üdvözöl az openSenseMap Advanced",
-        "description": "Válassza ki, hogyan szeretné konfigurálni az openSenseMap állomását (senseBox):\n\n• **Pull mód (Monitor):** Időszakosan lekéri a környezeti méréseket az állomásról, és szenszor entitásokat hoz létre a Home Assistantban.\n• **Push mód (Exportőr):** A helyi Home Assistant szenszorok állapotait közvetlenül az openSenseMap Box-ra küldi.\n\n*Tipp: A Box ID-t az állomás oldalának URL-jében találja az [openSenseMap](https://opensensemap.org) oldalon (például az URL végén lévő alfanumerikus karakterlánc).*\n\nSegítségre van szüksége, vagy problémát szeretne bejelenteni? Látogasson el az [openSenseMap Advanced tárolóhoz](https://github.com/nichu42/opensensemap-advanced).",
+        "description": "Válassza ki, hogyan szeretné konfigurálni az openSenseMap állomását (senseBox):\n\n• **Pull mód (Monitor):** Időszakosan lekéri a környezeti méréseket az állomásról, és szenszor entitásokat hoz létre a Home Assistantban.\n• **Push mód (Exportőr):** A helyi Home Assistant szenszorok állapotait közvetlenül az openSenseMap Box-ra küldi.\n\n*Tipp: A Box ID-t az állomás oldalának URL-jében találja az [openSenseMap]({opensensemap_url}) oldalon (például az URL végén lévő alfanumerikus karakterlánc).*\n\nSegítségre van szüksége, vagy problémát szeretne bejelenteni? Látogasson el az [openSenseMap Advanced tárolóhoz]({repo_url}).",
         "data": {
           "station_id": "Állomás ID (senseBox ID)",
           "pull_enabled": "Pull mód engedélyezése (Monitor)",
@@ -12,7 +12,7 @@
       },
       "push_api_key": {
         "title": "Push API kulcs konfigurálása",
-        "description": "A mérések feltöltéséhez egy openSenseMap fiókra és egy regisztrált senseBox-ra van szükséged:\n\n1. Regisztrálj egy fiókot a [opensensemap.org/account/register](https://opensensemap.org/account/register) oldalon.\n2. Regisztrálj egy új senseBox-ot az irányítópultodon.\n3. A **Hardver (Hardware)** menüpont alatt válaszd ki a modellt. **Általános Home Assistant érzékelők** (pl. Zigbee vagy ESPHome) feltöltéséhez válaszd a **Kézi konfiguráció** lehetőséget, és add meg manuálisan az exportálni kívánt érzékelőket (pl. név 'Temperatur', mértékegység '°C').\n4. Másold ki az API kulcsot az openSenseMap profilodból, és illeszd be alább:",
+        "description": "A mérések feltöltéséhez egy openSenseMap fiókra és egy regisztrált senseBox-ra van szükséged:\n\n1. Regisztrálj egy fiókot a [opensensemap.org/account/register]({register_url}) oldalon.\n2. Regisztrálj egy új senseBox-ot az irányítópultodon.\n3. A **Hardver (Hardware)** menüpont alatt válaszd ki a modellt. **Általános Home Assistant érzékelők** (pl. Zigbee vagy ESPHome) feltöltéséhez válaszd a **Kézi konfiguráció** lehetőséget, és add meg manuálisan az exportálni kívánt érzékelőket (pl. név 'Temperatur', mértékegység '°C').\n4. Másold ki az API kulcsot az openSenseMap profilodból, és illeszd be alább:",
         "data": {
           "api_key": "openSenseMap API kulcs"
         }
