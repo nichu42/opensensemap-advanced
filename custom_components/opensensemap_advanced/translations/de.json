@@ -8,6 +8,9 @@
           "station_id": "Station (in der Nähe, ID oder URL)",
           "pull_enabled": "Pull-Modus aktivieren (Monitor)",
           "push_enabled": "Push-Modus aktivieren (Exporter)"
+        },
+        "data_description": {
+          "station_id": "Wähle eine aktive Station in der Nähe oder füge eine 24-stellige Stations-ID bzw. eine opensensemap.org-URL ein."
         }
       },
       "push_api_key": {
@@ -32,6 +35,12 @@
           "retain_state": "Letzte bekannte Zustände bei Netzwerk-Timeout beibehalten",
           "aqi_enabled": "Luftqualitätsindex-Sensor aktivieren",
           "aqi_system": "Luftqualitätsindex-Standard"
+        },
+        "data_description": {
+          "scan_interval": "Wie oft neue Messwerte von openSenseMap abgerufen werden (mindestens 5 Sekunden, empfohlen 60+).",
+          "retain_state": "Behält bei vorübergehenden API-Ausfällen die letzten bekannten Werte statt Entitäten als nicht verfügbar zu markieren.",
+          "aqi_enabled": "Berechnet lokal einen InstantCast-Luftqualitätsindex aus PM2.5-/PM10-Werten (ohne zusätzliche API-Aufrufe).",
+          "aqi_system": "Wähle den regionalen Luftqualitätsindex-Standard für den AQI-Sensor und die Farbskala."
         }
       }
     },
@@ -59,6 +68,14 @@
           "push_enabled": "Push-Modus aktivieren (Lokale Messwerte exportieren)",
           "api_key": "openSenseMap API-Key (Erforderlich für Push)",
           "push_interval": "Minimales Sendeintervall (Sekunden)"
+        },
+        "data_description": {
+          "scan_interval": "Wie oft neue Messwerte von openSenseMap abgerufen werden (mindestens 5 Sekunden, empfohlen 60+).",
+          "retain_state": "Behält bei vorübergehenden API-Ausfällen die letzten bekannten Werte statt Entitäten als nicht verfügbar zu markieren.",
+          "aqi_enabled": "Berechnet lokal einen InstantCast-Luftqualitätsindex aus PM2.5-/PM10-Werten (ohne zusätzliche API-Aufrufe).",
+          "aqi_system": "Wähle den regionalen Luftqualitätsindex-Standard für den AQI-Sensor und die Farbskala.",
+          "api_key": "Dein openSenseMap-Konto-API-Schlüssel (nur erforderlich, wenn der Push-Modus aktiv ist).",
+          "push_interval": "Mindestabstand zwischen gebündelten Uploads an openSenseMap (mindestens 5 Sekunden, empfohlen 60+)."
         }
       },
       "push_config": {

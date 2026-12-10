@@ -8,6 +8,9 @@
           "station_id": "Stanice (v okolí, ID nebo URL)",
           "pull_enabled": "Povolit režim Pull (Monitorování)",
           "push_enabled": "Povolit režim Push (Export)"
+        },
+        "data_description": {
+          "station_id": "Vyber aktivní stanici v okolí, nebo vlož 24znakové ID stanice či URL z opensensemap.org."
         }
       },
       "push_api_key": {
@@ -32,6 +35,12 @@
           "retain_state": "Zachovat poslední známé stavy při vypršení časového limitu sítě",
           "aqi_enabled": "Povolit senzor indexu kvality ovzduší",
           "aqi_system": "Standard indexu kvality ovzduší"
+        },
+        "data_description": {
+          "scan_interval": "Jak často stahovat nová měření z openSenseMap (minimálně 5 sekund, doporučeno 60+).",
+          "retain_state": "Zachová poslední známé hodnoty místo označení entit jako nedostupné při dočasném výpadku API.",
+          "aqi_enabled": "Lokálně vypočítá senzor indexu kvality ovzduší InstantCast z hodnot PM2.5/PM10 (bez dalších volání API).",
+          "aqi_system": "Vyber regionální stupnici indexu kvality ovzduší pro senzor AQI a barvy pásem."
         }
       }
     },
@@ -59,6 +68,14 @@
           "push_enabled": "Povolit režim Push (Export lokálních dat)",
           "api_key": "API klíč openSenseMap (Vyžadován pro Push)",
           "push_interval": "Minimální interval odesílání (sekundy)"
+        },
+        "data_description": {
+          "scan_interval": "Jak často stahovat nová měření z openSenseMap (minimálně 5 sekund, doporučeno 60+).",
+          "retain_state": "Zachová poslední známé hodnoty místo označení entit jako nedostupné při dočasném výpadku API.",
+          "aqi_enabled": "Lokálně vypočítá senzor indexu kvality ovzduší InstantCast z hodnot PM2.5/PM10 (bez dalších volání API).",
+          "aqi_system": "Vyber regionální stupnici indexu kvality ovzduší pro senzor AQI a barvy pásem.",
+          "api_key": "Tvůj API klíč účtu openSenseMap (vyžadován pouze při zapnutém režimu Push).",
+          "push_interval": "Minimální prodleva mezi dávkovým odesíláním na openSenseMap (minimálně 5 sekund, doporučeno 60+)."
         }
       },
       "push_config": {

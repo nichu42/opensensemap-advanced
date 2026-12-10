@@ -8,6 +8,9 @@
           "station_id": "Stacja (w pobliżu, ID lub URL)",
           "pull_enabled": "Włącz tryb Pull (Monitorowanie)",
           "push_enabled": "Włącz tryb Push (Eksport)"
+        },
+        "data_description": {
+          "station_id": "Wybierz aktywną stację w pobliżu albo wklej 24-znakowe ID stacji lub adres URL opensensemap.org."
         }
       },
       "push_api_key": {
@@ -32,6 +35,12 @@
           "retain_state": "Zachowaj ostatnie znane stany w przypadku limitu czasu sieci",
           "aqi_enabled": "Włącz czujnik indeksu jakości powietrza",
           "aqi_system": "Standard indeksu jakości powietrza"
+        },
+        "data_description": {
+          "scan_interval": "Jak często pobierać nowe pomiary z openSenseMap (minimum 5 sekund, zalecane 60+).",
+          "retain_state": "Zachowuje ostatnie znane wartości zamiast oznaczać encje jako niedostępne podczas chwilowych awarii API.",
+          "aqi_enabled": "Oblicza lokalnie wskaźnik jakości powietrza InstantCast z pomiarów PM2.5/PM10 (bez dodatkowych zapytań API).",
+          "aqi_system": "Wybierz regionalną skalę indeksu jakości powietrza dla czujnika AQI i kolorów."
         }
       }
     },
@@ -59,6 +68,14 @@
           "push_enabled": "Włącz tryb Push (Eksport lokalnych danych)",
           "api_key": "Klucz API openSenseMap (Wymagany do eksportu)",
           "push_interval": "Minimalny interwał wysyłania (sekundy)"
+        },
+        "data_description": {
+          "scan_interval": "Jak często pobierać nowe pomiary z openSenseMap (minimum 5 sekund, zalecane 60+).",
+          "retain_state": "Zachowuje ostatnie znane wartości zamiast oznaczać encje jako niedostępne podczas chwilowych awarii API.",
+          "aqi_enabled": "Oblicza lokalnie wskaźnik jakości powietrza InstantCast z pomiarów PM2.5/PM10 (bez dodatkowych zapytań API).",
+          "aqi_system": "Wybierz regionalną skalę indeksu jakości powietrza dla czujnika AQI i kolorów.",
+          "api_key": "Twój klucz API konta openSenseMap (wymagany tylko przy włączonym trybie Push).",
+          "push_interval": "Minimalny odstęp między zbiorczymi wysyłkami do openSenseMap (minimum 5 sekund, zalecane 60+)."
         }
       },
       "push_config": {

@@ -8,6 +8,9 @@
           "station_id": "Állomás (közeli, azonosító vagy URL)",
           "pull_enabled": "Pull mód engedélyezése (Monitor)",
           "push_enabled": "Push mód engedélyezése (Exportőr)"
+        },
+        "data_description": {
+          "station_id": "Válassz egy közeli aktív állomást, vagy illessz be egy 24 karakteres azonosítót vagy opensensemap.org URL-t."
         }
       },
       "push_api_key": {
@@ -32,6 +35,12 @@
           "retain_state": "Legutóbbi ismert állapotok megtartása hálózati timeout esetén",
           "aqi_enabled": "Levegőminőség-index érzékelő engedélyezése",
           "aqi_system": "Levegőminőség-index szabvány"
+        },
+        "data_description": {
+          "scan_interval": "Milyen gyakran kérje le az új méréseket az openSenseMapről (minimum 5 másodperc, ajánlott 60+).",
+          "retain_state": "Megtartja az utolsó ismert értékeket, ahelyett hogy átmeneti API-kimaradáskor elérhetetlenné tenné az entitásokat.",
+          "aqi_enabled": "Helyben kiszámít egy InstantCast levegőminőségi index érzékelőt PM2.5/PM10 adatokból (extra API-hívás nélkül).",
+          "aqi_system": "Válaszd ki a regionális levegőminőségi index skálát az AQI érzékelőhöz és a színekhez."
         }
       }
     },
@@ -59,6 +68,14 @@
           "push_enabled": "Push mód engedélyezése (Helyi adatok exportálása)",
           "api_key": "openSenseMap API kulcs (Szükséges a push-hoz)",
           "push_interval": "Minimális push időköz (másodperc)"
+        },
+        "data_description": {
+          "scan_interval": "Milyen gyakran kérje le az új méréseket az openSenseMapről (minimum 5 másodperc, ajánlott 60+).",
+          "retain_state": "Megtartja az utolsó ismert értékeket, ahelyett hogy átmeneti API-kimaradáskor elérhetetlenné tenné az entitásokat.",
+          "aqi_enabled": "Helyben kiszámít egy InstantCast levegőminőségi index érzékelőt PM2.5/PM10 adatokból (extra API-hívás nélkül).",
+          "aqi_system": "Válaszd ki a regionális levegőminőségi index skálát az AQI érzékelőhöz és a színekhez.",
+          "api_key": "Az openSenseMap-fiókod API-kulcsa (csak Push mód bekapcsolásakor szükséges).",
+          "push_interval": "Minimális várakozási idő a csoportos feltöltések között (minimum 5 másodperc, ajánlott 60+)."
         }
       },
       "push_config": {

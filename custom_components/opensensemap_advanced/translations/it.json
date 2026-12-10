@@ -8,6 +8,9 @@
           "station_id": "Stazione (nelle vicinanze, ID o URL)",
           "pull_enabled": "Abilita Modalità Pull (Monitoraggio)",
           "push_enabled": "Abilita Modalità Push (Esportazione)"
+        },
+        "data_description": {
+          "station_id": "Scegli una stazione attiva nelle vicinanze, oppure incolla un ID di 24 caratteri o un URL di opensensemap.org."
         }
       },
       "push_api_key": {
@@ -32,6 +35,12 @@
           "retain_state": "Mantieni ultimi stati noti in caso di timeout della rete",
           "aqi_enabled": "Attiva il sensore dell'indice di qualità dell'aria",
           "aqi_system": "Standard dell'indice di qualità dell'aria"
+        },
+        "data_description": {
+          "scan_interval": "Frequenza con cui scaricare nuove misurazioni da openSenseMap (minimo 5 secondi, consigliato 60+).",
+          "retain_state": "Mantiene gli ultimi valori noti invece di segnare le entità come non disponibili durante interruzioni temporanee.",
+          "aqi_enabled": "Calcola localmente un sensore indice di qualità dell’aria InstantCast da PM2.5/PM10 (senza chiamate API extra).",
+          "aqi_system": "Scegli la scala regionale dell’indice di qualità dell’aria per il sensore AQI e i colori."
         }
       }
     },
@@ -59,6 +68,14 @@
           "push_enabled": "Abilita Modalità Push (Esporta dati locali)",
           "api_key": "Chiave API openSenseMap (Richiesta per Push)",
           "push_interval": "Intervallo minimo di push (secondi)"
+        },
+        "data_description": {
+          "scan_interval": "Frequenza con cui scaricare nuove misurazioni da openSenseMap (minimo 5 secondi, consigliato 60+).",
+          "retain_state": "Mantiene gli ultimi valori noti invece di segnare le entità come non disponibili durante interruzioni temporanee.",
+          "aqi_enabled": "Calcola localmente un sensore indice di qualità dell’aria InstantCast da PM2.5/PM10 (senza chiamate API extra).",
+          "aqi_system": "Scegli la scala regionale dell’indice di qualità dell’aria per il sensore AQI e i colori.",
+          "api_key": "La chiave API del tuo account openSenseMap (richiesta solo se la modalità Push è attiva).",
+          "push_interval": "Intervallo minimo tra invii raggruppati a openSenseMap (minimo 5 secondi, consigliato 60+)."
         }
       },
       "push_config": {

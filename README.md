@@ -94,7 +94,24 @@ If you want to upload local Home Assistant sensor measurements to openSenseMap:
    * **Push Mode (Exporter):** Upload local entity states to openSenseMap.
 5. Follow the wizard steps:
    * If **Push Mode** is enabled: Enter your API Key, then map each of your openSenseMap sensors to local Home Assistant entities using the dropdown selectors.
-   * If **Pull Mode** is enabled: Configure your update interval and cached state fallback preferences.
+   * If **Pull Mode** is enabled: Configure your update interval, cached state fallback, and (if the station has PM2.5/PM10 sensors) AQI preferences.
+
+### Options Reference
+
+You can adjust all settings anytime under **Settings** ➡️ **Devices & Services** ➡️ **openSenseMap Advanced** ➡️ **Configure**:
+
+| Option | Default | Range / Values | Description |
+| :--- | :--- | :--- | :--- |
+| **Enable Pull Mode** | `true` | `true` / `false` | Periodically fetch measurements from openSenseMap and create sensor entities. |
+| **Pull Scan Interval** | `60` s | `≥ 5` s (`60+` recommended) | How often to poll openSenseMap for new readings. |
+| **Retain last known states** | `false` | `true` / `false` | Keep cached sensor values during temporary network timeouts or HTTP `5xx`/`429` errors instead of marking entities `unavailable`. |
+| **Enable Air Quality Index sensor** | `true` | `true` / `false` | Shown only when the station has PM2.5 or PM10 sensors. Computes a local InstantCast AQI sensor. |
+| **Air Quality Index standard** | `US EPA AQI` | US EPA, UK DAQI, EU EAQI, Canada AQHI, India AQI, China AQI | Regional scale and band colors used for the local AQI sensor. |
+| **Enable Push Mode** | `false` | `true` / `false` | Export local Home Assistant environmental sensor states to openSenseMap. |
+| **openSenseMap API Key** | *(empty)* | Password field | Account API key from your openSenseMap profile (required for Push Mode). |
+| **Minimum Push Interval** | `60` s | `≥ 5` s (`60+` recommended) | Minimum wait time between consolidated upload batches. |
+
+> **Tip (Diagnostic Entities):** Each station device automatically includes **Station status**, **Last measurement**, and (when present) **Exposure**, **Created**, **Elevation**, and **Description** under *Diagnostic*. For polling/connectivity troubleshooting, you can also enable the disabled-by-default **Last successful update** entity from the device page.
 
 ---
 

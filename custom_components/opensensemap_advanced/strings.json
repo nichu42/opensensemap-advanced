@@ -8,6 +8,9 @@
           "station_id": "Station (nearby, ID, or URL)",
           "pull_enabled": "Enable Pull Mode (Monitor)",
           "push_enabled": "Enable Push Mode (Exporter)"
+        },
+        "data_description": {
+          "station_id": "Pick an active nearby station, or paste a 24-character Station ID or opensensemap.org URL."
         }
       },
       "push_api_key": {
@@ -32,6 +35,12 @@
           "retain_state": "Retain last known states on network timeout",
           "aqi_enabled": "Enable Air Quality Index sensor",
           "aqi_system": "Air Quality Index standard"
+        },
+        "data_description": {
+          "scan_interval": "How often to fetch new measurements from openSenseMap (minimum 5 seconds, recommended 60+).",
+          "retain_state": "Keep the last known sensor values instead of marking entities unavailable during temporary API outages.",
+          "aqi_enabled": "Compute a local InstantCast Air Quality Index sensor from PM2.5/PM10 readings (no extra API calls).",
+          "aqi_system": "Choose the regional Air Quality Index scale used for the AQI sensor and band colors."
         }
       }
     },
@@ -59,6 +68,14 @@
           "push_enabled": "Enable Push Mode (Export local data)",
           "api_key": "openSenseMap API Key (Required for Push)",
           "push_interval": "Minimum Push Interval (seconds)"
+        },
+        "data_description": {
+          "scan_interval": "How often to fetch new measurements from openSenseMap (minimum 5 seconds, recommended 60+).",
+          "retain_state": "Keep the last known sensor values instead of marking entities unavailable during temporary API outages.",
+          "aqi_enabled": "Compute a local InstantCast Air Quality Index sensor from PM2.5/PM10 readings (no extra API calls).",
+          "aqi_system": "Choose the regional Air Quality Index scale used for the AQI sensor and band colors.",
+          "api_key": "Your openSenseMap account API key (required only when Push Mode is enabled).",
+          "push_interval": "Minimum wait time between batched uploads to openSenseMap (minimum 5 seconds, recommended 60+)."
         }
       },
       "push_config": {
