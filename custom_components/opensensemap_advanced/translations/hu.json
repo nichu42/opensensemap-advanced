@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Üdvözöl az openSenseMap Advanced",
-        "description": "Válassza ki, hogyan szeretné konfigurálni az openSenseMap állomását (senseBox):\n\n• **Pull mód (Monitor):** Időszakosan lekéri a környezeti méréseket az állomásról, és szenszor entitásokat hoz létre a Home Assistantban.\n• **Push mód (Exportőr):** A helyi Home Assistant szenszorok állapotait közvetlenül az openSenseMap Box-ra küldi.\n\n*Tipp: A Box ID-t az állomás oldalának URL-jében találja az [openSenseMap]({opensensemap_url}) oldalon (például az URL végén lévő alfanumerikus karakterlánc).*\n\nSegítségre van szüksége, vagy problémát szeretne bejelenteni? Látogasson el az [openSenseMap Advanced tárolóhoz]({repo_url}).",
+        "description": "Válassza ki, hogyan szeretné konfigurálni az openSenseMap állomását (senseBox):\n\n• **Pull mód (Monitor):** Időszakosan lekéri a környezeti méréseket az állomásról, és szenszor entitásokat hoz létre a Home Assistantban.\n• **Push mód (Exportőr):** A helyi Home Assistant szenszorok állapotait közvetlenül az openSenseMapre küldi.\n\n*Tipp: A Box ID-t az állomás oldalának URL-jében találja az [openSenseMap]({opensensemap_url}) oldalon (például az URL végén lévő alfanumerikus karakterlánc).*\n\nSegítségre van szüksége, vagy problémát szeretne bejelenteni? Látogasson el az [openSenseMap Advanced tárolóhoz]({repo_url}).",
         "data": {
           "station_id": "Állomás (közeli, azonosító vagy URL)",
           "pull_enabled": "Pull mód engedélyezése (Monitor)",
@@ -79,6 +79,15 @@
     "sensor": {
       "aqi": {
         "name": "Levegőminőségi index"
+      },
+      "last_measurement": {
+        "name": "Utolsó mérés"
+      },
+      "last_successful_update": {
+        "name": "Utolsó sikeres frissítés"
+      },
+      "station_status": {
+        "name": "Állomás állapota"
       }
     }
   }

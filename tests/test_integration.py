@@ -88,10 +88,14 @@ def _install_ha_stubs() -> None:
     class Platform:
         SENSOR = "sensor"
 
+    class EntityCategory:
+        DIAGNOSTIC = "diagnostic"
+
     const.UnitOfTemperature = UnitOfTemperature  # type: ignore[attr-defined]
     const.UnitOfPressure = UnitOfPressure  # type: ignore[attr-defined]
     const.UnitOfSpeed = UnitOfSpeed  # type: ignore[attr-defined]
     const.Platform = Platform  # type: ignore[attr-defined]
+    const.EntityCategory = EntityCategory  # type: ignore[attr-defined]
 
     _pkg("homeassistant.components")
     sensor_mod = _pkg("homeassistant.components.sensor")
@@ -107,6 +111,7 @@ def _install_ha_stubs() -> None:
         CO2 = "carbon_dioxide"
         WIND_SPEED = "wind_speed"
         AQI = "aqi"
+        TIMESTAMP = "timestamp"
 
     class SensorStateClass:
         MEASUREMENT = "measurement"
@@ -145,12 +150,13 @@ def _install_ha_stubs() -> None:
     exc.HomeAssistantError = Exception  # type: ignore[attr-defined]
 
     helpers = _pkg("homeassistant.helpers")
+    helpers.device_registry = _pkg("homeassistant.helpers.device_registry")  # type: ignore[attr-defined]
+    helpers.device_registry.DeviceInfo = dict  # type: ignore[attr-defined]
     helpers.entity_registry = _pkg("homeassistant.helpers.entity_registry")  # type: ignore[attr-defined]
     sel = _pkg("homeassistant.helpers.selector")
     sel.SelectOptionDict = dict  # type: ignore[attr-defined]
     helpers.selector = sel  # type: ignore[attr-defined]
     _pkg("homeassistant.helpers.aiohttp_client").async_get_clientsession = lambda _h: None  # type: ignore[attr-defined]
-    _pkg("homeassistant.helpers.device_registry").DeviceInfo = dict  # type: ignore[attr-defined]
     _pkg("homeassistant.helpers.entity_platform").AddConfigEntryEntitiesCallback = object  # type: ignore[attr-defined]
     event_mod = _pkg("homeassistant.helpers.event")
     event_mod.async_call_later = lambda *a: None  # type: ignore[attr-defined]
@@ -161,6 +167,9 @@ def _install_ha_stubs() -> None:
     class _GenericBase:
         def __class_getitem__(cls, _item):
             return cls
+
+        def __init__(self, coordinator: object = None) -> None:
+            self.coordinator = coordinator
 
     uc.DataUpdateCoordinator = _GenericBase  # type: ignore[attr-defined]
     uc.CoordinatorEntity = _GenericBase  # type: ignore[attr-defined]
@@ -174,13 +183,21 @@ _install_ha_stubs()
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from datetime import datetime, timezone  # noqa: E402
 from custom_components.opensensemap_advanced import aqi  # noqa: E402
 from custom_components.opensensemap_advanced.config_flow import (  # noqa: E402
     _extract_station_id,
     _format_nearby_options,
     _haversine_km,
 )
+from custom_components.opensensemap_advanced.coordinator import (  # noqa: E402
+    OpenSenseMapSensorData,
+    OpenSenseMapStationData,
+)
 from custom_components.opensensemap_advanced.sensor import (  # noqa: E402
+    OpenSenseMapLastMeasurementSensor,
+    OpenSenseMapLastUpdateSensor,
+    OpenSenseMapStationStatusSensor,
     _determine_device_class_and_unit,
 )
 
@@ -278,9 +295,13 @@ class TestNearbyDiscovery(unittest.TestCase):
         boxes = [
             {"id": "far000000000000000000001", "name": "Far Box", "exposure": "outdoor", "latitude": 52.05, "longitude": 7.70},
             {"id": "near00000000000000000001", "name": "Near Box", "exposure": "outdoor", "latitude": 51.961, "longitude": 7.63},
+            {"id": "near00000000000000000001", "name": "Near Box", "exposure": "outdoor", "latitude": 51.961, "longitude": 7.63},
+            {"id": "skip00000000000000000001", "name": "Already Added", "exposure": "outdoor", "latitude": 51.9607, "longitude": 7.6261},
             {"id": "bad000000000000000000001", "name": "", "exposure": "outdoor", "latitude": 51.96, "longitude": 7.62},
         ]
-        opts = _format_nearby_options(boxes, 51.9607, 7.6261)
+        opts = _format_nearby_options(
+            boxes, 51.9607, 7.6261, exclude_ids={"skip00000000000000000001"}
+        )
         self.assertEqual(len(opts), 2)
         self.assertEqual(opts[0]["value"], "near00000000000000000001")
         self.assertIn("Near Box", opts[0]["label"])
@@ -316,6 +337,71 @@ class TestDeviceClassAndUnitNormalization(unittest.TestCase):
         self.assertEqual(
             _determine_device_class_and_unit("Temperatur", ""), (None, None)
         )
+
+
+class TestTimestampDiagnosticSensors(unittest.TestCase):
+    """Tests for Last measurement and Last successful update sensors."""
+
+    def test_last_measurement_returns_newest_timestamp(self) -> None:
+        older = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
+        newer = datetime(2026, 12, 10, 11, 30, tzinfo=timezone.utc)
+        station = OpenSenseMapStationData(
+            name="KesselWetter",
+            station_id="5cd9440aff898b001a3ba6c0",
+            exposure="outdoor",
+            model="custom",
+            coordinates=None,
+            sensors={
+                "s1": OpenSenseMapSensorData("s1", "Temp", "°C", "", 12.0, older),
+                "s2": OpenSenseMapSensorData("s2", "PM2.5", "µg/m³", "", 5.0, newer),
+                "s3": OpenSenseMapSensorData("s3", "Empty", "", "", None, None),
+            },
+        )
+        coord = types.SimpleNamespace(
+            station_id=station.station_id,
+            data=station,
+            last_update_success_time=newer,
+        )
+        lm_sensor = OpenSenseMapLastMeasurementSensor(coord)  # type: ignore[arg-type]
+        self.assertEqual(lm_sensor.native_value, newer)
+        self.assertNotEqual(
+            getattr(lm_sensor, "_attr_entity_registry_enabled_default", True), False
+        )
+
+        lu_sensor = OpenSenseMapLastUpdateSensor(coord)  # type: ignore[arg-type]
+        self.assertEqual(lu_sensor.native_value, newer)
+        self.assertFalse(lu_sensor._attr_entity_registry_enabled_default)
+
+    def test_station_status_and_device_info(self) -> None:
+        created = datetime(2022, 3, 30, 11, 25, tzinfo=timezone.utc)
+        station = OpenSenseMapStationData(
+            name="Berlin Steglitz",
+            station_id="5cd9440aff898b001a3ba6c0",
+            exposure="outdoor",
+            model="luftdaten_sds011_dht22",
+            coordinates=[13.321467, 52.46034],
+            sensors={"s1": OpenSenseMapSensorData("s1", "Temp", "°C", "", 12.0, created)},
+            status="active",
+            elevation=48.5,
+            grouptag=["berlin"],
+            created_at=created,
+        )
+        coord = types.SimpleNamespace(
+            station_id=station.station_id,
+            data=station,
+            last_update_success_time=created,
+        )
+        status_sensor = OpenSenseMapStationStatusSensor(coord)  # type: ignore[arg-type]
+        self.assertEqual(status_sensor.native_value, "active")
+        attrs = status_sensor.extra_state_attributes
+        self.assertEqual(attrs["station_id"], station.station_id)
+        self.assertEqual(attrs["exposure"], "outdoor")
+        self.assertEqual(attrs["latitude"], 52.46034)
+        self.assertEqual(attrs["longitude"], 13.321467)
+        self.assertEqual(attrs["elevation"], 48.5)
+        self.assertEqual(attrs["grouptag"], ["berlin"])
+        self.assertEqual(attrs["sensor_count"], 1)
+        self.assertEqual(status_sensor.device_info["serial_number"], station.station_id)
 
 
 class TestManifestAndTranslations(unittest.TestCase):

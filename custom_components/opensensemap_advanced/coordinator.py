@@ -29,7 +29,7 @@ import aiohttp
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -93,6 +93,12 @@ class OpenSenseMapStationData:
     coordinates: list[float] | None
     sensors: dict[str, OpenSenseMapSensorData]  # Map of sensor_id -> OpenSenseMapSensorData
     aqi: OpenSenseMapAqiData | None = None
+    status: str | None = None
+    description: str | None = None
+    grouptag: list[str] | None = None
+    website: str | None = None
+    elevation: float | None = None
+    created_at: datetime | None = None
 
 
 class OpenSenseMapCoordinator(DataUpdateCoordinator[OpenSenseMapStationData]):
@@ -110,6 +116,7 @@ class OpenSenseMapCoordinator(DataUpdateCoordinator[OpenSenseMapStationData]):
         self.last_known_data: OpenSenseMapStationData | None = None
         self.last_update_success_time: datetime | None = None
         self._last_update_failed: bool = False
+        self._last_device_meta: tuple[str, str | None] | None = None
 
         scan_interval = config_entry.options.get(
             CONF_SCAN_INTERVAL,
@@ -178,7 +185,36 @@ class OpenSenseMapCoordinator(DataUpdateCoordinator[OpenSenseMapStationData]):
         name = data.get("name", "openSenseMap Station")
         exposure = data.get("exposure")
         model = data.get("model")
-        coordinates = data.get("currentLocation", {}).get("coordinates")
+        coordinates = (data.get("currentLocation") or {}).get("coordinates")
+        if not coordinates:
+            lon = data.get("longitude")
+            lat = data.get("latitude")
+            if isinstance(lon, (int, float)) and isinstance(lat, (int, float)):
+                coordinates = [float(lon), float(lat)]
+
+        raw_elevation = data.get("heightAboveSeaLevel")
+        if raw_elevation is None:
+            raw_elevation = data.get("height")
+        if raw_elevation is None and isinstance(coordinates, list) and len(coordinates) >= 3:
+            raw_elevation = coordinates[2]
+        elevation: float | None = None
+        if isinstance(raw_elevation, (int, float)) and math.isfinite(float(raw_elevation)):
+            elevation = float(raw_elevation)
+
+        raw_grouptag = data.get("grouptag")
+        grouptag: list[str] | None = None
+        if isinstance(raw_grouptag, list):
+            cleaned_tags = [str(t).strip() for t in raw_grouptag if str(t).strip()]
+            grouptag = cleaned_tags or None
+        elif isinstance(raw_grouptag, str) and raw_grouptag.strip():
+            grouptag = [raw_grouptag.strip()]
+
+        website = data.get("website") or data.get("link") or None
+        description = data.get("description") or None
+        status = data.get("status") or None
+        station_created_at: datetime | None = None
+        if raw_created := data.get("createdAt"):
+            station_created_at = dt_util.parse_datetime(raw_created)
 
         # Parse sensors list
         sensors_dict: dict[str, OpenSenseMapSensorData] = {}
@@ -228,7 +264,23 @@ class OpenSenseMapCoordinator(DataUpdateCoordinator[OpenSenseMapStationData]):
             coordinates=coordinates,
             sensors=sensors_dict,
             aqi=self._compute_aqi(sensors_dict),
+            status=status,
+            description=description,
+            grouptag=grouptag,
+            website=website,
+            elevation=elevation,
+            created_at=station_created_at,
         )
+
+        # Keep Device Registry name/model in sync when changed upstream (0 extra API calls)
+        if self._last_device_meta is not None and (name, model) != self._last_device_meta:
+            try:
+                dev_reg = dr.async_get(self.hass)
+                if device := dev_reg.async_get_device(identifiers={(DOMAIN, self.station_id)}):
+                    dev_reg.async_update_device(device.id, name=name, model=model)
+            except Exception as err:
+                LOGGER.debug("Failed to update device registry metadata: %s", err)
+        self._last_device_meta = (name, model)
 
         if self._last_update_failed:
             self._fire_logbook_entry("Connection restored. Successfully fetched measurements.")

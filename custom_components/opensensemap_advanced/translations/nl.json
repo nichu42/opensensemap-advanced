@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Welkom bij openSenseMap Advanced",
-        "description": "Kies hoe je je openSenseMap-station (senseBox) wilt configureren:\n\n• **Pull-modus (Monitor):** Haalt periodiek omgevingsmetingen op van je station en maakt sensor-entiteiten in Home Assistant.\n• **Push-modus (Exporteur):** Verstuurt lokale Home Assistant-sensorstatussen rechtstreeks naar je openSenseMap Box.\n\n*Tip: Je kunt je Box ID vinden in de URL van de pagina van je station op [openSenseMap]({opensensemap_url}) (bijvoorbeeld de alfanumerieke reeks aan het einde van de URL).*\n\nHulp nodig of een probleem melden? Bezoek de [openSenseMap Advanced-repository]({repo_url}).",
+        "description": "Kies hoe je je openSenseMap-station (senseBox) wilt configureren:\n\n• **Pull-modus (Monitor):** Haalt periodiek omgevingsmetingen op van je station en maakt sensor-entiteiten in Home Assistant.\n• **Push-modus (Exporteur):** Verstuurt lokale Home Assistant-sensorstatussen rechtstreeks naar openSenseMap.\n\n*Tip: Je kunt je Box ID vinden in de URL van de pagina van je station op [openSenseMap]({opensensemap_url}) (bijvoorbeeld de alfanumerieke reeks aan het einde van de URL).*\n\nHulp nodig of een probleem melden? Bezoek de [openSenseMap Advanced-repository]({repo_url}).",
         "data": {
           "station_id": "Station (in de buurt, ID of URL)",
           "pull_enabled": "Pull-modus inschakelen (Monitor)",
@@ -79,6 +79,15 @@
     "sensor": {
       "aqi": {
         "name": "Luchtkwaliteitsindex"
+      },
+      "last_measurement": {
+        "name": "Laatste meting"
+      },
+      "last_successful_update": {
+        "name": "Laatste succesvolle update"
+      },
+      "station_status": {
+        "name": "Stationstatus"
       }
     }
   }

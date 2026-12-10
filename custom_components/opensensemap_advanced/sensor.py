@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, override
 
 from homeassistant.components.sensor import (
@@ -29,6 +30,7 @@ from homeassistant.const import (
     CONCENTRATION_PARTS_PER_MILLION,
     LIGHT_LUX,
     PERCENTAGE,
+    EntityCategory,
     UnitOfPressure,
     UnitOfSpeed,
     UnitOfTemperature,
@@ -165,7 +167,27 @@ async def async_setup_entry(
         ):
             entity_reg.async_remove(existing_entity_id)
 
+    # Add diagnostic sensors (all fed from coordinator.data, zero extra API calls):
+    # - Station status (enabled by default; exposes all station metadata as attributes)
+    # - Last measurement (enabled by default; updates only when the station publishes new data)
+    # - Last successful update (disabled by default; for troubleshooting polling/connectivity)
+    entities.append(OpenSenseMapStationStatusSensor(coordinator))
+    entities.append(OpenSenseMapLastMeasurementSensor(coordinator))
+    entities.append(OpenSenseMapLastUpdateSensor(coordinator))
+
     async_add_entities(entities)
+
+
+def _station_device_info(coordinator: OpenSenseMapCoordinator) -> DeviceInfo:
+    """Build shared DeviceInfo for all entities belonging to a station."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, coordinator.station_id)},
+        name=coordinator.data.name,
+        model=coordinator.data.model,
+        manufacturer="openSenseMap",
+        serial_number=coordinator.station_id,
+        configuration_url=f"https://opensensemap.org/explore/{coordinator.station_id}",
+    )
 
 
 class OpenSenseMapSensor(CoordinatorEntity[OpenSenseMapCoordinator], SensorEntity):
@@ -219,13 +241,7 @@ class OpenSenseMapSensor(CoordinatorEntity[OpenSenseMapCoordinator], SensorEntit
     @override
     def device_info(self) -> DeviceInfo:
         """Return device details linking all sensors to a single station device."""
-        return DeviceInfo(
-            identifiers={(DOMAIN, self.coordinator.station_id)},
-            name=self.coordinator.data.name,
-            model=self.coordinator.data.model,
-            manufacturer="openSenseMap",
-            configuration_url=f"https://opensensemap.org/explore/{self.coordinator.station_id}",
-        )
+        return _station_device_info(self.coordinator)
 
 
 class OpenSenseMapAqiSensor(CoordinatorEntity[OpenSenseMapCoordinator], SensorEntity):
@@ -273,10 +289,128 @@ class OpenSenseMapAqiSensor(CoordinatorEntity[OpenSenseMapCoordinator], SensorEn
     @override
     def device_info(self) -> DeviceInfo:
         """Return device details linking the AQI sensor to the station device."""
-        return DeviceInfo(
-            identifiers={(DOMAIN, self.coordinator.station_id)},
-            name=self.coordinator.data.name,
-            model=self.coordinator.data.model,
-            manufacturer="openSenseMap",
-            configuration_url=f"https://opensensemap.org/explore/{self.coordinator.station_id}",
+        return _station_device_info(self.coordinator)
+
+
+class OpenSenseMapStationStatusSensor(
+    CoordinatorEntity[OpenSenseMapCoordinator], SensorEntity
+):
+    """Diagnostic sensor exposing station status and metadata attributes."""
+
+    _attr_attribution = "Data provided by openSenseMap"
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "station_status"
+
+    def __init__(self, coordinator: OpenSenseMapCoordinator) -> None:
+        """Initialize the station status diagnostic sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"opensensemap_station_status_{coordinator.station_id}"
+
+    @property
+    @override
+    def native_value(self) -> str | None:
+        """Return the station status reported by openSenseMap (e.g. active/inactive)."""
+        return self.coordinator.data.status
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return all available station-level metadata."""
+        data = self.coordinator.data
+        attrs: dict[str, Any] = {
+            "station_id": data.station_id,
+            "sensor_count": len(data.sensors),
+        }
+        if data.exposure:
+            attrs["exposure"] = data.exposure
+        if data.model:
+            attrs["model"] = data.model
+        if isinstance(data.coordinates, list) and len(data.coordinates) >= 2:
+            attrs["longitude"] = data.coordinates[0]
+            attrs["latitude"] = data.coordinates[1]
+        if data.elevation is not None:
+            attrs["elevation"] = data.elevation
+        if data.grouptag:
+            attrs["grouptag"] = data.grouptag
+        if data.description:
+            attrs["description"] = data.description
+        if data.website:
+            attrs["website"] = data.website
+        if data.created_at is not None:
+            attrs["created_at"] = data.created_at
+        return attrs
+
+    @property
+    @override
+    def device_info(self) -> DeviceInfo:
+        """Return device details linking the sensor to the station device."""
+        return _station_device_info(self.coordinator)
+
+
+class OpenSenseMapLastMeasurementSensor(
+    CoordinatorEntity[OpenSenseMapCoordinator], SensorEntity
+):
+    """Timestamp of the most recent measurement published by the senseBox."""
+
+    _attr_attribution = "Data provided by openSenseMap"
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "last_measurement"
+
+    def __init__(self, coordinator: OpenSenseMapCoordinator) -> None:
+        """Initialize the last measurement timestamp sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"opensensemap_last_measurement_{coordinator.station_id}"
+
+    @property
+    @override
+    def native_value(self) -> datetime | None:
+        """Return the newest measurement timestamp across all station sensors."""
+        return max(
+            (
+                sensor.created_at
+                for sensor in self.coordinator.data.sensors.values()
+                if sensor.created_at is not None
+            ),
+            default=None,
         )
+
+    @property
+    @override
+    def device_info(self) -> DeviceInfo:
+        """Return device details linking the sensor to the station device."""
+        return _station_device_info(self.coordinator)
+
+
+class OpenSenseMapLastUpdateSensor(
+    CoordinatorEntity[OpenSenseMapCoordinator], SensorEntity
+):
+    """Timestamp of the last successful poll from openSenseMap (disabled by default)."""
+
+    _attr_attribution = "Data provided by openSenseMap"
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
+    _attr_translation_key = "last_successful_update"
+
+    def __init__(self, coordinator: OpenSenseMapCoordinator) -> None:
+        """Initialize the last successful update diagnostic sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = (
+            f"opensensemap_last_successful_update_{coordinator.station_id}"
+        )
+
+    @property
+    @override
+    def native_value(self) -> datetime | None:
+        """Return the last successful coordinator update timestamp."""
+        return self.coordinator.last_update_success_time
+
+    @property
+    @override
+    def device_info(self) -> DeviceInfo:
+        """Return device details linking the sensor to the station device."""
+        return _station_device_info(self.coordinator)

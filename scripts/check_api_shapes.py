@@ -169,9 +169,9 @@ def check_opensensemap() -> None:
     except ValueError as e:
         check("invalid station returns 404", "404" in str(e), str(e))
 
-    # Geolocation discovery: GET /boxes?near=lat,lon&maxDistance=25000&minimal=true
+    # Geolocation discovery: GET /boxes?near=lat,lon&maxDistance=25000&minimal=true&limit=20
     print("== openSenseMap (nearby station discovery shape) ==")
-    nearby = get_osm("/boxes?near=51.9607,7.6261&maxDistance=25000&minimal=true")
+    nearby = get_osm("/boxes?near=51.9607,7.6261&maxDistance=25000&minimal=true&limit=20")
     check("nearby response is a non-empty list", isinstance(nearby, list) and len(nearby) > 0,
           f"got {type(nearby).__name__} len={len(nearby) if isinstance(nearby, list) else 'n/a'}")
     if isinstance(nearby, list) and nearby:

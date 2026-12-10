@@ -34,7 +34,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .aqi import AQI_SYSTEMS
+from .aqi import AQI_SYSTEMS, has_pm_sensor
 from .const import (
     CONF_AQI_ENABLED,
     CONF_AQI_SYSTEM,
@@ -53,8 +53,10 @@ from .const import (
 )
 
 STATION_ID_PATTERN = re.compile(r"^[0-9a-zA-Z]{24}$")
-NEARBY_RADIUS_METERS = 25000
-NEARBY_MAX_RESULTS = 25
+NEARBY_RADII_METERS = (5000, 25000)
+NEARBY_API_LIMIT = 20  # Maximum accepted by openSenseMap /boxes endpoint (25+ returns 422)
+NEARBY_MIN_RESULTS = 5
+NEARBY_MAX_RESULTS = 20
 
 
 def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -72,17 +74,29 @@ def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 def _format_nearby_options(
-    boxes: list[dict[str, Any]], home_lat: float, home_lon: float
+    boxes: list[dict[str, Any]],
+    home_lat: float,
+    home_lon: float,
+    exclude_ids: set[str] | None = None,
 ) -> list[selector.SelectOptionDict]:
-    """Sort nearby openSenseMap boxes by distance and build dropdown options."""
+    """Deduplicate, filter, sort nearby openSenseMap boxes by distance, and build dropdown options."""
+    excluded = exclude_ids or set()
+    seen: set[str] = set()
     ranked: list[tuple[float, str, str, str | None]] = []
     for box in boxes:
         box_id = box.get("id") or box.get("_id")
         name = box.get("name")
         lat = box.get("latitude")
         lon = box.get("longitude")
-        if not isinstance(box_id, str) or not isinstance(name, str) or not name.strip():
+        if (
+            not isinstance(box_id, str)
+            or box_id in excluded
+            or box_id in seen
+            or not isinstance(name, str)
+            or not name.strip()
+        ):
             continue
+        seen.add(box_id)
         if isinstance(lat, (int, float)) and isinstance(lon, (int, float)):
             dist_km = _haversine_km(home_lat, home_lon, float(lat), float(lon))
         else:
@@ -208,7 +222,7 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
         self._nearby_options: list[selector.SelectOptionDict] | None = None
 
     async def _async_discover_nearby_stations(self) -> list[selector.SelectOptionDict]:
-        """Discover nearby openSenseMap stations using Home Assistant's location."""
+        """Discover nearby unconfigured openSenseMap stations using HA's home location."""
         if self._nearby_options is not None:
             return self._nearby_options
 
@@ -221,36 +235,50 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
             self._nearby_options = []
             return self._nearby_options
 
-        url = (
-            f"https://api.opensensemap.org/boxes"
-            f"?near={lat},{lon}&maxDistance={NEARBY_RADIUS_METERS}&minimal=true"
-        )
+        configured_ids: set[str] = {
+            uid for uid in self._async_current_ids() if isinstance(uid, str)
+        }
         session = async_get_clientsession(self.hass)
-        try:
-            async with session.get(
-                url,
-                headers={"User-Agent": USER_AGENT},
-                timeout=aiohttp.ClientTimeout(total=5),
-            ) as response:
-                if response.status != 200:
-                    self._nearby_options = []
-                    return self._nearby_options
-                data = await response.json()
-        except (
-            asyncio.TimeoutError,
-            aiohttp.ClientError,
-            socket.gaierror,
-            json.JSONDecodeError,
-            ValueError,
-        ):
-            self._nearby_options = []
-            return self._nearby_options
+        collected: list[dict[str, Any]] = []
 
-        if not isinstance(data, list):
-            self._nearby_options = []
-            return self._nearby_options
+        # Query a tighter radius first (5 km) with limit=20 so the closest boxes aren't
+        # cut off by openSenseMap's unsorted /boxes response, then widen to 25 km if needed.
+        for radius in NEARBY_RADII_METERS:
+            url = (
+                f"https://api.opensensemap.org/boxes"
+                f"?near={lat},{lon}&maxDistance={radius}&minimal=true&limit={NEARBY_API_LIMIT}"
+            )
+            try:
+                async with session.get(
+                    url,
+                    headers={"User-Agent": USER_AGENT},
+                    timeout=aiohttp.ClientTimeout(total=5),
+                ) as response:
+                    if response.status != 200:
+                        break
+                    data = await response.json()
+            except (
+                asyncio.TimeoutError,
+                aiohttp.ClientError,
+                socket.gaierror,
+                json.JSONDecodeError,
+                ValueError,
+            ):
+                break
 
-        self._nearby_options = _format_nearby_options(data, float(lat), float(lon))
+            if isinstance(data, list):
+                collected.extend(data)
+
+            options = _format_nearby_options(
+                collected, float(lat), float(lon), exclude_ids=configured_ids
+            )
+            if len(options) >= NEARBY_MIN_RESULTS:
+                self._nearby_options = options
+                return self._nearby_options
+
+        self._nearby_options = _format_nearby_options(
+            collected, float(lat), float(lon), exclude_ids=configured_ids
+        )
         return self._nearby_options
 
     async def _async_get_station_details(self, station_id: str) -> tuple[str, list[dict[str, Any]]]:
@@ -434,25 +462,34 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Handle pull configuration step."""
         errors: dict[str, str] = {}
+        station_has_pm = has_pm_sensor(
+            s.get("title", "") for s in self.station_sensors
+        )
         if user_input is not None:
             self.scan_interval = user_input.get("scan_interval", DEFAULT_SCAN_INTERVAL)
             self.retain_state = user_input.get("retain_state", False)
-            self.aqi_enabled = user_input.get(CONF_AQI_ENABLED, DEFAULT_AQI_ENABLED)
-            self.aqi_system = user_input.get(CONF_AQI_SYSTEM, DEFAULT_AQI_SYSTEM)
+            if station_has_pm:
+                self.aqi_enabled = user_input.get(CONF_AQI_ENABLED, DEFAULT_AQI_ENABLED)
+                self.aqi_system = user_input.get(CONF_AQI_SYSTEM, DEFAULT_AQI_SYSTEM)
+            else:
+                self.aqi_enabled = False
             return self._async_create_entry()
+
+        schema_dict: dict[Any, Any] = {
+            vol.Required("scan_interval", default=self.scan_interval): vol.All(
+                vol.Coerce(int), vol.Range(min=5)
+            ),
+            vol.Required("retain_state", default=self.retain_state): bool,
+        }
+        if station_has_pm:
+            schema_dict[vol.Required(CONF_AQI_ENABLED, default=self.aqi_enabled)] = bool
+            schema_dict[vol.Required(CONF_AQI_SYSTEM, default=self.aqi_system)] = (
+                _aqi_system_selector()
+            )
 
         return self.async_show_form(
             step_id="pull_config",
-            data_schema=vol.Schema(
-                {
-                    vol.Required("scan_interval", default=self.scan_interval): vol.All(
-                        vol.Coerce(int), vol.Range(min=5)
-                    ),
-                    vol.Required("retain_state", default=self.retain_state): bool,
-                    vol.Required(CONF_AQI_ENABLED, default=self.aqi_enabled): bool,
-                    vol.Required(CONF_AQI_SYSTEM, default=self.aqi_system): _aqi_system_selector(),
-                }
-            ),
+            data_schema=vol.Schema(schema_dict),
             errors=errors,
         )
 
@@ -577,26 +614,43 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
             CONF_PUSH_INTERVAL, data.get(CONF_PUSH_INTERVAL, DEFAULT_PUSH_INTERVAL)
         )
 
+        # Only show AQI options if the station has PM2.5/PM10 sensors (or data isn't loaded yet)
+        runtime_data = getattr(self.config_entry, "runtime_data", None)
+        coordinator = getattr(runtime_data, "coordinator", None)
+        if coordinator is not None and coordinator.data is not None:
+            show_aqi = has_pm_sensor(
+                s.title for s in coordinator.data.sensors.values()
+            )
+        else:
+            show_aqi = True
+
+        schema_dict: dict[Any, Any] = {
+            vol.Required("pull_enabled", default=pull_enabled): bool,
+            vol.Required("scan_interval", default=scan_interval): vol.All(
+                vol.Coerce(int), vol.Range(min=5)
+            ),
+            vol.Required(CONF_RETAIN_STATE, default=retain_state): bool,
+        }
+        if show_aqi:
+            schema_dict[vol.Required(CONF_AQI_ENABLED, default=aqi_enabled)] = bool
+            schema_dict[vol.Required(CONF_AQI_SYSTEM, default=aqi_system)] = (
+                _aqi_system_selector()
+            )
+        schema_dict.update(
+            {
+                vol.Required("push_enabled", default=push_enabled): bool,
+                vol.Optional("api_key", default=api_key): selector.TextSelector(
+                    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                ),
+                vol.Required(CONF_PUSH_INTERVAL, default=push_interval): vol.All(
+                    vol.Coerce(int), vol.Range(min=5)
+                ),
+            }
+        )
+
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(
-                {
-                    vol.Required("pull_enabled", default=pull_enabled): bool,
-                    vol.Required("scan_interval", default=scan_interval): vol.All(
-                        vol.Coerce(int), vol.Range(min=5)
-                    ),
-                    vol.Required(CONF_RETAIN_STATE, default=retain_state): bool,
-                    vol.Required(CONF_AQI_ENABLED, default=aqi_enabled): bool,
-                    vol.Required(CONF_AQI_SYSTEM, default=aqi_system): _aqi_system_selector(),
-                    vol.Required("push_enabled", default=push_enabled): bool,
-                    vol.Optional("api_key", default=api_key): selector.TextSelector(
-                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
-                    ),
-                    vol.Required(CONF_PUSH_INTERVAL, default=push_interval): vol.All(
-                        vol.Coerce(int), vol.Range(min=5)
-                    ),
-                }
-            ),
+            data_schema=vol.Schema(schema_dict),
             errors=errors,
         )
 
