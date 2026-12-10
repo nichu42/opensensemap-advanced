@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import re
 import socket
 from typing import Any, override
@@ -51,11 +52,59 @@ from .const import (
     USER_AGENT,
 )
 
-STATION_ID_PATTERN = re.compile(r"^[0-9a-fA-F]{24}$")
+STATION_ID_PATTERN = re.compile(r"^[0-9a-zA-Z]{24}$")
+NEARBY_RADIUS_METERS = 25000
+NEARBY_MAX_RESULTS = 25
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Return great-circle distance in kilometres between two WGS84 points."""
+    radius_km = 6371.0
+    d_lat = math.radians(lat2 - lat1)
+    d_lon = math.radians(lon2 - lon1)
+    a = (
+        math.sin(d_lat / 2) ** 2
+        + math.cos(math.radians(lat1))
+        * math.cos(math.radians(lat2))
+        * math.sin(d_lon / 2) ** 2
+    )
+    return 2 * radius_km * math.asin(min(1.0, math.sqrt(a)))
+
+
+def _format_nearby_options(
+    boxes: list[dict[str, Any]], home_lat: float, home_lon: float
+) -> list[selector.SelectOptionDict]:
+    """Sort nearby openSenseMap boxes by distance and build dropdown options."""
+    ranked: list[tuple[float, str, str, str | None]] = []
+    for box in boxes:
+        box_id = box.get("id") or box.get("_id")
+        name = box.get("name")
+        lat = box.get("latitude")
+        lon = box.get("longitude")
+        if not isinstance(box_id, str) or not isinstance(name, str) or not name.strip():
+            continue
+        if isinstance(lat, (int, float)) and isinstance(lon, (int, float)):
+            dist_km = _haversine_km(home_lat, home_lon, float(lat), float(lon))
+        else:
+            dist_km = float("inf")
+        exposure = box.get("exposure") if isinstance(box.get("exposure"), str) else None
+        ranked.append((dist_km, box_id, name.strip(), exposure))
+
+    ranked.sort(key=lambda item: item[0])
+    options: list[selector.SelectOptionDict] = []
+    for dist_km, box_id, name, exposure in ranked[:NEARBY_MAX_RESULTS]:
+        meta: list[str] = []
+        if math.isfinite(dist_km):
+            meta.append(f"{dist_km:.1f} km")
+        if exposure and exposure != "unknown":
+            meta.append(exposure)
+        label = f"{name} ({', '.join(meta)})" if meta else name
+        options.append(selector.SelectOptionDict(value=box_id, label=label))
+    return options
 
 
 def _extract_station_id(raw_input: str) -> str | None:
-    """Extract and validate a 24-char hex openSenseMap station ID from a raw ID or URL."""
+    """Extract and validate a 24-char openSenseMap station ID from a raw ID or URL."""
     candidate = raw_input.strip()
     if not candidate:
         return None
@@ -156,6 +205,53 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
         self.retain_state: bool = False
         self.aqi_enabled: bool = DEFAULT_AQI_ENABLED
         self.aqi_system: str = DEFAULT_AQI_SYSTEM
+        self._nearby_options: list[selector.SelectOptionDict] | None = None
+
+    async def _async_discover_nearby_stations(self) -> list[selector.SelectOptionDict]:
+        """Discover nearby openSenseMap stations using Home Assistant's location."""
+        if self._nearby_options is not None:
+            return self._nearby_options
+
+        lat = getattr(self.hass.config, "latitude", None)
+        lon = getattr(self.hass.config, "longitude", None)
+        if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
+            self._nearby_options = []
+            return self._nearby_options
+        if lat == 0.0 and lon == 0.0:
+            self._nearby_options = []
+            return self._nearby_options
+
+        url = (
+            f"https://api.opensensemap.org/boxes"
+            f"?near={lat},{lon}&maxDistance={NEARBY_RADIUS_METERS}&minimal=true"
+        )
+        session = async_get_clientsession(self.hass)
+        try:
+            async with session.get(
+                url,
+                headers={"User-Agent": USER_AGENT},
+                timeout=aiohttp.ClientTimeout(total=5),
+            ) as response:
+                if response.status != 200:
+                    self._nearby_options = []
+                    return self._nearby_options
+                data = await response.json()
+        except (
+            asyncio.TimeoutError,
+            aiohttp.ClientError,
+            socket.gaierror,
+            json.JSONDecodeError,
+            ValueError,
+        ):
+            self._nearby_options = []
+            return self._nearby_options
+
+        if not isinstance(data, list):
+            self._nearby_options = []
+            return self._nearby_options
+
+        self._nearby_options = _format_nearby_options(data, float(lat), float(lon))
+        return self._nearby_options
 
     async def _async_get_station_details(self, station_id: str) -> tuple[str, list[dict[str, Any]]]:
         """Query openSenseMap API to verify station and retrieve its details."""
@@ -225,11 +321,24 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
                     if self.pull_enabled:
                         return await self.async_step_pull_config()
 
+        nearby_options = await self._async_discover_nearby_stations()
+        station_field: Any = (
+            selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=nearby_options,
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                    custom_value=True,
+                )
+            )
+            if nearby_options
+            else str
+        )
+
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_STATION_ID, default=self.station_id): str,
+                    vol.Required(CONF_STATION_ID, default=self.station_id): station_field,
                     vol.Required("pull_enabled", default=self.pull_enabled): bool,
                     vol.Required("push_enabled", default=self.push_enabled): bool,
                 }

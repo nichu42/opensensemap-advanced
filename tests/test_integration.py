@@ -146,7 +146,9 @@ def _install_ha_stubs() -> None:
 
     helpers = _pkg("homeassistant.helpers")
     helpers.entity_registry = _pkg("homeassistant.helpers.entity_registry")  # type: ignore[attr-defined]
-    helpers.selector = _pkg("homeassistant.helpers.selector")  # type: ignore[attr-defined]
+    sel = _pkg("homeassistant.helpers.selector")
+    sel.SelectOptionDict = dict  # type: ignore[attr-defined]
+    helpers.selector = sel  # type: ignore[attr-defined]
     _pkg("homeassistant.helpers.aiohttp_client").async_get_clientsession = lambda _h: None  # type: ignore[attr-defined]
     _pkg("homeassistant.helpers.device_registry").DeviceInfo = dict  # type: ignore[attr-defined]
     _pkg("homeassistant.helpers.entity_platform").AddConfigEntryEntitiesCallback = object  # type: ignore[attr-defined]
@@ -175,6 +177,8 @@ if str(ROOT) not in sys.path:
 from custom_components.opensensemap_advanced import aqi  # noqa: E402
 from custom_components.opensensemap_advanced.config_flow import (  # noqa: E402
     _extract_station_id,
+    _format_nearby_options,
+    _haversine_km,
 )
 from custom_components.opensensemap_advanced.sensor import (  # noqa: E402
     _determine_device_class_and_unit,
@@ -253,9 +257,35 @@ class TestStationIdExtraction(unittest.TestCase):
             self.VALID_ID,
         )
 
+    def test_alphanumeric_v2_id(self) -> None:
+        v2_id = "ku0glf23suz0qvvg8md1vtr1"
+        self.assertEqual(_extract_station_id(v2_id), v2_id)
+
     def test_invalid_inputs_rejected(self) -> None:
-        for bad in ("", "not-an-id", "../etc/passwd", "12345", "zzzzzzzzzzzzzzzzzzzzzzzz"):
+        for bad in ("", "not-an-id", "../etc/passwd", "12345", "invalid-chars-!@#$%^&*()"):
             self.assertIsNone(_extract_station_id(bad), f"Expected None for {bad!r}")
+
+
+class TestNearbyDiscovery(unittest.TestCase):
+    """Tests for geolocation-based nearby station discovery."""
+
+    def test_haversine_km_accuracy(self) -> None:
+        # Münster city center to Rudolf Carree (~1.4 km)
+        dist = _haversine_km(51.9607, 7.6261, 51.961882, 7.645843)
+        self.assertAlmostEqual(dist, 1.36, delta=0.1)
+
+    def test_format_nearby_options_sorted_by_distance(self) -> None:
+        boxes = [
+            {"id": "far000000000000000000001", "name": "Far Box", "exposure": "outdoor", "latitude": 52.05, "longitude": 7.70},
+            {"id": "near00000000000000000001", "name": "Near Box", "exposure": "outdoor", "latitude": 51.961, "longitude": 7.63},
+            {"id": "bad000000000000000000001", "name": "", "exposure": "outdoor", "latitude": 51.96, "longitude": 7.62},
+        ]
+        opts = _format_nearby_options(boxes, 51.9607, 7.6261)
+        self.assertEqual(len(opts), 2)
+        self.assertEqual(opts[0]["value"], "near00000000000000000001")
+        self.assertIn("Near Box", opts[0]["label"])
+        self.assertIn("outdoor", opts[0]["label"])
+        self.assertEqual(opts[1]["value"], "far000000000000000000001")
 
 
 class TestDeviceClassAndUnitNormalization(unittest.TestCase):

@@ -2,14 +2,15 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
-[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=nichu42&repository=opensensemap-advanced&category=integration)
-[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=opensensemap_advanced)
 
 An advanced, feature-rich custom integration for [openSenseMap](https://opensensemap.org) in Home Assistant. This integration is built entirely from scratch with zero external dependencies, designed for power users who need finer control, reliability, and the ability to upload local sensor data.
 
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=nichu42&repository=opensensemap-advanced&category=integration)
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=opensensemap_advanced)
+
 ---
 
-## ⚖️ Official Integration vs. openSenseMap Advanced
+## 🆚 Official Integration vs. openSenseMap Advanced
 
 Home Assistant includes an official [`opensensemap`](https://www.home-assistant.io/integrations/opensensemap) integration for basic monitoring. **openSenseMap Advanced** runs under its own domain (`opensensemap_advanced`) and extends it for power users and station operators:
 
@@ -22,7 +23,7 @@ Home Assistant includes an official [`opensensemap`](https://www.home-assistant.
 | **Outage / timeout handling** | Marks entities `unavailable` (5 s timeout) | Opt-in **offline state caching** (`retain_state`, 10 s timeout) |
 | **Upload local HA sensors (Push Mode)** | ❌ Read-only | ✅ **Batched & throttled** REST API exporter with entity dropdowns |
 | **Local Air Quality Index (AQI)** | ❌ None | ✅ **InstantCast AQI** with 6 selectable international standards |
-| **Station onboarding** | Raw 24-character Station ID only | Raw Station ID **or full `opensensemap.org` URL** |
+| **Station onboarding** | Raw 24-character Station ID only | **Geolocation discovery** (nearest stations dropdown), raw Station ID, or full URL |
 | **Per-sensor metadata** | State value only | `sensor_id`, `sensor_type`, `last_measurement`, `last_successful_update` |
 | **External Python dependencies** | `opensensemap-api` | **Zero** external dependencies |
 
@@ -88,7 +89,7 @@ If you want to upload local Home Assistant sensor measurements to openSenseMap:
 ### Add the Integration
 1. Go to **Settings** ➡️ **Devices & Services** ➡️ **Add Integration**.
 2. Search for **openSenseMap Advanced**.
-3. Enter your **Station ID (Box ID)** or paste the **full URL of your station's page** (the integration automatically extracts the ID for you).
+3. Pick a **nearby station** from the auto-discovered dropdown (based on your Home Assistant home location), or enter a **Station ID (Box ID)** / paste the **full URL of a station's page**.
 4. Select the modes you wish to enable:
    * **Pull Mode (Monitor):** Periodically fetch data from openSenseMap.
    * **Push Mode (Exporter):** Upload local entity states to openSenseMap.

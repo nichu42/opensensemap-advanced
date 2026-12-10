@@ -5,7 +5,7 @@
         "title": "Bienvenido a openSenseMap Advanced",
         "description": "Elige cómo quieres configurar tu estación de openSenseMap (senseBox):\n\n• **Modo Pull (Monitor):** Obtiene periódicamente mediciones ambientales de tu estación y crea entidades de sensor en Home Assistant.\n• **Modo Push (Exportador):** Envía los estados de los sensores locales de Home Assistant directamente a tu openSenseMap Box.\n\n*Consejo: Puedes encontrar tu Box ID en la URL de la página de tu estación en [openSenseMap]({opensensemap_url}) (por ejemplo, la cadena alfanumérica al final de la URL).*\n\n¿Necesitas ayuda o quieres reportar un problema? Visita el [repositorio de openSenseMap Advanced]({repo_url}).",
         "data": {
-          "station_id": "ID de la Estación (ID de senseBox)",
+          "station_id": "Estación (cercana, ID o URL)",
           "pull_enabled": "Activar Modo Pull (Monitoreo)",
           "push_enabled": "Activar Modo Push (Exportación)"
         }
