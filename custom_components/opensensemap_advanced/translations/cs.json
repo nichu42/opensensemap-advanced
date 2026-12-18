@@ -37,7 +37,7 @@
           "aqi_system": "Standard indexu kvality ovzduší"
         },
         "data_description": {
-          "scan_interval": "Jak často stahovat nová měření z openSenseMap (minimálně 5 sekund, doporučeno 60+).",
+          "scan_interval": "Jak často stahovat nová měření z openSenseMap (minimálně 30 sekund, doporučeno 60+).",
           "retain_state": "Zachová poslední známé hodnoty místo označení entit jako nedostupné při dočasném výpadku API.",
           "aqi_enabled": "Lokálně vypočítá senzor indexu kvality ovzduší InstantCast z hodnot PM2.5/PM10 (bez dalších volání API).",
           "aqi_system": "Vyber regionální stupnici indexu kvality ovzduší pro senzor AQI a barvy pásem."
@@ -70,12 +70,12 @@
           "push_interval": "Minimální interval odesílání (sekundy)"
         },
         "data_description": {
-          "scan_interval": "Jak často stahovat nová měření z openSenseMap (minimálně 5 sekund, doporučeno 60+).",
+          "scan_interval": "Jak často stahovat nová měření z openSenseMap (minimálně 30 sekund, doporučeno 60+).",
           "retain_state": "Zachová poslední známé hodnoty místo označení entit jako nedostupné při dočasném výpadku API.",
           "aqi_enabled": "Lokálně vypočítá senzor indexu kvality ovzduší InstantCast z hodnot PM2.5/PM10 (bez dalších volání API).",
           "aqi_system": "Vyber regionální stupnici indexu kvality ovzduší pro senzor AQI a barvy pásem.",
           "api_key": "Tvůj API klíč účtu openSenseMap (vyžadován pouze při zapnutém režimu Push).",
-          "push_interval": "Minimální prodleva mezi dávkovým odesíláním na openSenseMap (minimálně 5 sekund, doporučeno 60+)."
+          "push_interval": "Minimální prodleva mezi dávkovým odesíláním na openSenseMap (minimálně 30 sekund, doporučeno 60+)."
         }
       },
       "push_config": {

@@ -1,7 +1,6 @@
 # openSenseMap Advanced for Home Assistant
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 
 An advanced, feature-rich custom integration for [openSenseMap](https://opensensemap.org) in Home Assistant. This integration is built entirely from scratch with zero external dependencies, designed for power users who need finer control, reliability, and the ability to upload local sensor data.
 
@@ -55,23 +54,13 @@ Home Assistant includes an official [`opensensemap`](https://www.home-assistant.
 ---
 
 <!-- ha-marketplace:exclude-start -->
-## 📦 Installation
+## 📦 Installation (Marketplace / HACS)
 
-### Option A: Marketplace / HACS (recommended)
-
-1. Click the Marketplace badge above (or open **Settings** ➡️ **Marketplace** and use **Add from link** with `https://github.com/nichu42/opensensemap-advanced`, type **Integration**).
-2. Open the **openSenseMap Advanced** repository page and select **Install**.
+1. Click the Marketplace badge above, or find **openSenseMap Advanced** in the default store:
+   * **Marketplace** (Home Assistant ≥ 2026.11): open **Settings** ➡️ **Marketplace** and search.
+   * **HACS** (Home Assistant ≤ 2026.10): open **HACS** and search — no custom repository needed, this integration is part of the default store.
+2. Open the **openSenseMap Advanced** repository page and select **Install** (Marketplace) or **Download** (HACS).
 3. Restart Home Assistant when the repair prompt asks you to.
-
-### Option B: HACS custom repository (HACS ≤ 2026.10)
-
-1. Open **HACS** (Home Assistant Community Store).
-2. Click the three dots in the top-right corner and select **Custom repositories**.
-3. Paste the URL of the repository:
-   `https://github.com/nichu42/opensensemap-advanced`
-4. Select **Integration** as the Category and click **Add**.
-5. Find **openSenseMap Advanced** in HACS and click **Download**.
-6. Restart Home Assistant.
 
 ---
 <!-- ha-marketplace:exclude-end -->
@@ -105,13 +94,13 @@ You can adjust all settings anytime under **Settings** ➡️ **Devices & Servic
 | Option | Default | Range / Values | Description |
 | :--- | :--- | :--- | :--- |
 | **Enable Pull Mode** | `true` | `true` / `false` | Periodically fetch measurements from openSenseMap and create sensor entities. |
-| **Pull Scan Interval** | `60` s | `≥ 5` s (`60+` recommended) | How often to poll openSenseMap for new readings. |
+| **Pull Scan Interval** | `60` s | `≥ 30` s (`60+` recommended) | How often to poll openSenseMap for new readings. |
 | **Retain last known states** | `false` | `true` / `false` | Keep cached sensor values during temporary network timeouts or HTTP `5xx`/`429` errors instead of marking entities `unavailable`. |
 | **Enable Air Quality Index sensor** | `true` | `true` / `false` | Shown only when the station has PM2.5 or PM10 sensors. Computes a local InstantCast AQI sensor. |
 | **Air Quality Index standard** | `US EPA AQI` | US EPA, UK DAQI, EU EAQI, Canada AQHI, India AQI, China AQI | Regional scale and band colors used for the local AQI sensor. |
 | **Enable Push Mode** | `false` | `true` / `false` | Export local Home Assistant environmental sensor states to openSenseMap. |
 | **openSenseMap API Key** | *(empty)* | Password field | Account API key from your openSenseMap profile (required for Push Mode). |
-| **Minimum Push Interval** | `60` s | `≥ 5` s (`60+` recommended) | Minimum wait time between consolidated upload batches. |
+| **Minimum Push Interval** | `60` s | `≥ 30` s (`60+` recommended) | Minimum wait time between consolidated upload batches. |
 
 > **Tip (Diagnostic Entities):** Each station device automatically includes **Station status**, **Last measurement**, and (when present) **Exposure**, **Created**, **Elevation**, and **Description** under *Diagnostic*. For polling/connectivity troubleshooting, you can also enable the disabled-by-default **Last successful update** entity from the device page.
 

@@ -38,6 +38,7 @@ from .const import (
     DEFAULT_PUSH_INTERVAL,
     DOMAIN,
     LOGGER,
+    MIN_PUSH_INTERVAL,
     USER_AGENT,
 )
 from .coordinator import OpenSenseMapCoordinator
@@ -133,7 +134,7 @@ class OpenSenseMapPushManager:
         self._station_id = station_id
         self._api_key = api_key
         self._mappings = mappings  # dict of ha_entity_id -> opensensemap_sensor_id
-        self._push_interval = push_interval
+        self._push_interval = max(MIN_PUSH_INTERVAL, int(push_interval))
 
         self._buffer: dict[str, float] = {}
         self._unsub_listeners: list[Any] = []

@@ -37,7 +37,7 @@
           "aqi_system": "Luftqualitätsindex-Standard"
         },
         "data_description": {
-          "scan_interval": "Wie oft neue Messwerte von openSenseMap abgerufen werden (mindestens 5 Sekunden, empfohlen 60+).",
+          "scan_interval": "Wie oft neue Messwerte von openSenseMap abgerufen werden (mindestens 30 Sekunden, empfohlen 60+).",
           "retain_state": "Behält bei vorübergehenden API-Ausfällen die letzten bekannten Werte statt Entitäten als nicht verfügbar zu markieren.",
           "aqi_enabled": "Berechnet lokal einen InstantCast-Luftqualitätsindex aus PM2.5-/PM10-Werten (ohne zusätzliche API-Aufrufe).",
           "aqi_system": "Wähle den regionalen Luftqualitätsindex-Standard für den AQI-Sensor und die Farbskala."
@@ -70,12 +70,12 @@
           "push_interval": "Minimales Sendeintervall (Sekunden)"
         },
         "data_description": {
-          "scan_interval": "Wie oft neue Messwerte von openSenseMap abgerufen werden (mindestens 5 Sekunden, empfohlen 60+).",
+          "scan_interval": "Wie oft neue Messwerte von openSenseMap abgerufen werden (mindestens 30 Sekunden, empfohlen 60+).",
           "retain_state": "Behält bei vorübergehenden API-Ausfällen die letzten bekannten Werte statt Entitäten als nicht verfügbar zu markieren.",
           "aqi_enabled": "Berechnet lokal einen InstantCast-Luftqualitätsindex aus PM2.5-/PM10-Werten (ohne zusätzliche API-Aufrufe).",
           "aqi_system": "Wähle den regionalen Luftqualitätsindex-Standard für den AQI-Sensor und die Farbskala.",
           "api_key": "Dein openSenseMap-Konto-API-Schlüssel (nur erforderlich, wenn der Push-Modus aktiv ist).",
-          "push_interval": "Mindestabstand zwischen gebündelten Uploads an openSenseMap (mindestens 5 Sekunden, empfohlen 60+)."
+          "push_interval": "Mindestabstand zwischen gebündelten Uploads an openSenseMap (mindestens 30 Sekunden, empfohlen 60+)."
         }
       },
       "push_config": {

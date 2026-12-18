@@ -49,6 +49,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     LOGGER,
+    MIN_SCAN_INTERVAL,
     USER_AGENT,
 )
 
@@ -118,9 +119,12 @@ class OpenSenseMapCoordinator(DataUpdateCoordinator[OpenSenseMapStationData]):
         self._last_update_failed: bool = False
         self._last_device_meta: tuple[str, str | None] | None = None
 
-        scan_interval = config_entry.options.get(
-            CONF_SCAN_INTERVAL,
-            config_entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+        scan_interval = max(
+            MIN_SCAN_INTERVAL,
+            config_entry.options.get(
+                CONF_SCAN_INTERVAL,
+                config_entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+            ),
         )
         super().__init__(
             hass,

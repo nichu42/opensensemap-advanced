@@ -50,6 +50,8 @@ from .const import (
     DOMAIN,
     ERROR_CANNOT_CONNECT,
     ERROR_INVALID_STATION,
+    MIN_PUSH_INTERVAL,
+    MIN_SCAN_INTERVAL,
     USER_AGENT,
 )
 
@@ -503,7 +505,7 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
 
         schema_dict: dict[Any, Any] = {
             vol.Required("scan_interval", default=self.scan_interval): vol.All(
-                vol.Coerce(int), vol.Range(min=5)
+                vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL)
             ),
             vol.Required("retain_state", default=self.retain_state): bool,
         }
@@ -624,8 +626,11 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
         options = self.config_entry.options
 
         pull_enabled = options.get("pull_enabled", data.get("pull_enabled", True))
-        scan_interval = options.get(
-            CONF_SCAN_INTERVAL, data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+        scan_interval = max(
+            MIN_SCAN_INTERVAL,
+            options.get(
+                CONF_SCAN_INTERVAL, data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+            ),
         )
         retain_state = options.get(CONF_RETAIN_STATE, data.get(CONF_RETAIN_STATE, False))
         aqi_enabled = options.get(
@@ -636,8 +641,11 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
         )
         push_enabled = options.get("push_enabled", data.get("push_enabled", False))
         api_key = options.get("api_key", data.get("api_key", ""))
-        push_interval = options.get(
-            CONF_PUSH_INTERVAL, data.get(CONF_PUSH_INTERVAL, DEFAULT_PUSH_INTERVAL)
+        push_interval = max(
+            MIN_PUSH_INTERVAL,
+            options.get(
+                CONF_PUSH_INTERVAL, data.get(CONF_PUSH_INTERVAL, DEFAULT_PUSH_INTERVAL)
+            ),
         )
 
         # Only show AQI options if the station has PM2.5/PM10 sensors (or data isn't loaded yet)
@@ -653,7 +661,7 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
         schema_dict: dict[Any, Any] = {
             vol.Required("pull_enabled", default=pull_enabled): bool,
             vol.Required("scan_interval", default=scan_interval): vol.All(
-                vol.Coerce(int), vol.Range(min=5)
+                vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL)
             ),
             vol.Required(CONF_RETAIN_STATE, default=retain_state): bool,
         }
@@ -669,7 +677,7 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
                     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
                 ),
                 vol.Required(CONF_PUSH_INTERVAL, default=push_interval): vol.All(
-                    vol.Coerce(int), vol.Range(min=5)
+                    vol.Coerce(int), vol.Range(min=MIN_PUSH_INTERVAL)
                 ),
             }
         )

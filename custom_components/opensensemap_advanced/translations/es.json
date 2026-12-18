@@ -37,7 +37,7 @@
           "aqi_system": "Estándar del índice de calidad del aire"
         },
         "data_description": {
-          "scan_interval": "Frecuencia con la que se obtienen nuevas mediciones de openSenseMap (mínimo 5 segundos, recomendado 60+).",
+          "scan_interval": "Frecuencia con la que se obtienen nuevas mediciones de openSenseMap (mínimo 30 segundos, recomendado 60+).",
           "retain_state": "Mantiene los últimos valores conocidos en lugar de marcar las entidades como no disponibles durante cortes temporales.",
           "aqi_enabled": "Calcula localmente un sensor de índice de calidad del aire InstantCast con PM2.5/PM10 (sin llamadas extra a la API).",
           "aqi_system": "Elige la escala regional de índice de calidad del aire para el sensor AQI y sus colores."
@@ -70,12 +70,12 @@
           "push_interval": "Intervalo mínimo de push (segundos)"
         },
         "data_description": {
-          "scan_interval": "Frecuencia con la que se obtienen nuevas mediciones de openSenseMap (mínimo 5 segundos, recomendado 60+).",
+          "scan_interval": "Frecuencia con la que se obtienen nuevas mediciones de openSenseMap (mínimo 30 segundos, recomendado 60+).",
           "retain_state": "Mantiene los últimos valores conocidos en lugar de marcar las entidades como no disponibles durante cortes temporales.",
           "aqi_enabled": "Calcula localmente un sensor de índice de calidad del aire InstantCast con PM2.5/PM10 (sin llamadas extra a la API).",
           "aqi_system": "Elige la escala regional de índice de calidad del aire para el sensor AQI y sus colores.",
           "api_key": "Tu clave API de cuenta de openSenseMap (necesaria solo cuando el modo Push está activado).",
-          "push_interval": "Tiempo mínimo de espera entre envíos agrupados a openSenseMap (mínimo 5 segundos, recomendado 60+)."
+          "push_interval": "Tiempo mínimo de espera entre envíos agrupados a openSenseMap (mínimo 30 segundos, recomendado 60+)."
         }
       },
       "push_config": {

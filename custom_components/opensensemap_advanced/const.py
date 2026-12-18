@@ -34,6 +34,8 @@ CONF_AQI_SYSTEM = "aqi_system"
 
 DEFAULT_SCAN_INTERVAL = 60
 DEFAULT_PUSH_INTERVAL = 60
+MIN_SCAN_INTERVAL = 30
+MIN_PUSH_INTERVAL = 30
 DEFAULT_AQI_ENABLED = True
 # DEFAULT_AQI_SYSTEM is defined in .aqi (single source) and re-exported here.
 
