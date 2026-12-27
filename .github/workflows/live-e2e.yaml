@@ -1,0 +1,38 @@
+name: Live openSenseMap E2E (Release Gate)
+
+# Runs the full real-Home-Assistant setup + push + pull round-trip against a
+# dedicated test senseBox on api.opensensemap.org whenever a version tag (v*)
+# is pushed or triggered manually.
+#
+# Required repository secrets:
+#   OPENSENSEMAP_TEST_BOX_ID  — 24-character Box ID of your dedicated test senseBox
+#   OPENSENSEMAP_TEST_API_KEY — API key with write access to that test senseBox
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-e2e:
+    name: Live setup, push & pull round-trip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install uv and pytest-homeassistant
+        run: |
+          pip install uv
+          uv venv .venv
+          uv pip install --python .venv/bin/python pytest-homeassistant
+      - name: Run live openSenseMap smoke test
+        env:
+          OPENSENSEMAP_TEST_BOX_ID: ${{ secrets.OPENSENSEMAP_TEST_BOX_ID }}
+          OPENSENSEMAP_TEST_API_KEY: ${{ secrets.OPENSENSEMAP_TEST_API_KEY }}
+          OPENSENSEMAP_REQUIRE_LIVE: "1"
+        run: .venv/bin/pytest tests_ha/test_live_smoke.py -v --enable-socket -m live

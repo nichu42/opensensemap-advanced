@@ -1,21 +1,41 @@
-name: Unit tests
+name: Tests
 
 on:
   push:
+    branches: ["*"]
+    tags: ["v*"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  test:
+  unit-tests:
+    name: Stdlib unit tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - name: Compile check
-        run: python3 -m py_compile custom_components/opensensemap_advanced/*.py scripts/check_api_shapes.py tests/*.py
-      - name: Run unit tests
+        run: python3 -m py_compile custom_components/opensensemap_advanced/*.py scripts/check_api_shapes.py tests/*.py tests_ha/*.py
+      - name: Run stdlib unit tests
         run: python3 -m unittest discover -s tests -v
+
+  ha-e2e-tests:
+    name: Home Assistant E2E (setup, pull & push)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install uv and pytest-homeassistant
+        run: |
+          pip install uv
+          uv venv .venv
+          uv pip install --python .venv/bin/python pytest-homeassistant
+      - name: Run Home Assistant E2E tests
+        run: .venv/bin/pytest tests_ha/test_e2e.py -v

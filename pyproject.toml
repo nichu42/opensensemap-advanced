@@ -1,0 +1,9 @@
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-p no:respx"
+pythonpath = ["."]
+testpaths = ["tests_ha"]
+markers = [
+    "live: end-to-end smoke test talking to the real api.opensensemap.org service",
+]
