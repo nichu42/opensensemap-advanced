@@ -189,6 +189,9 @@ async def test_live_setup_push_and_pull_roundtrip(hass: HomeAssistant) -> None:
 
             push_manager = entry.runtime_data.push_manager
             assert push_manager is not None
+            if push_manager._unsub_push is not None:
+                push_manager._unsub_push()
+                push_manager._unsub_push = None
             await push_manager._async_push_data()
 
             coordinator = entry.runtime_data.coordinator
