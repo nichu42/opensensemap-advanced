@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.0] - 2026-12-27
+
+### Added
+- **Live Test Push verification step (#6):** After mapping sensors in Push Mode (both initial setup and Options flow), an interactive menu shows a live preview of current entity values and unit conversions, lets you send a one-click live test upload with a direct link to verify your station on `opensensemap.org`, edit the API key without losing mappings, or re-map sensors with your previous choices pre-filled.
+- **Wizard progress indicator (#6):** Shows `Sensor X of Y` progress during Push Mode sensor mapping across all 10 supported languages.
+- **Automatic Push Mode unit conversion (#5):** Added pure-Python `units.py` to automatically convert compatible measurement units before uploading (`Pa`/`hPa`/`mbar`/`kPa`/`bar`/`psi`/`inHg`/`mmHg`, `°C`/`°F`/`K`, `m/s`/`km/h`/`mph`/`kn`/`ft/s`, `mm`/`cm`/`m`/`km`/`in`/`ft`, `mm/h`/`in/h`, `mV`/`V`, `µg/m³`/`mg/m³`/`g/m³`, `ppm`/`ppb`, `W/m²`/`kW/m²`/`µW/cm²`/`mW/cm²`, plus equivalent aliases like `lx`/`lux` and `%`/`%rh`). Incompatible units log a one-time warning and upload the raw value.
+- **Initial push on startup and reload (#5):** Push Mode now seeds an initial consolidated upload 5 seconds after Home Assistant starts or reloads using already-available mapped entities.
+
+---
+
 ## [1.0.5] - 2026-12-27
 
 ### Fixed
@@ -107,7 +117,8 @@ First stable release prepared for the **Home Assistant Marketplace** (minimum Ho
 - Full translations in 10 languages (`en`, `de`, `fr`, `es`, `it`, `hu`, `bg`, `pl`, `cs`, `nl`) using Home Assistant's informal address style.
 - Python 3.14+ compatibility (`from __future__ import annotations`).
 
-[Unreleased]: https://github.com/nichu42/opensensemap-advanced/compare/v1.0.5...HEAD
+[Unreleased]: https://github.com/nichu42/opensensemap-advanced/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/nichu42/opensensemap-advanced/compare/v1.0.5...v1.1.0
 [1.0.5]: https://github.com/nichu42/opensensemap-advanced/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/nichu42/opensensemap-advanced/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/nichu42/opensensemap-advanced/compare/v1.0.2...v1.0.3
