@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import glob
 import importlib.util
 import json
@@ -161,6 +162,17 @@ def _install_ha_stubs() -> None:
     helpers.entity_registry = _pkg("homeassistant.helpers.entity_registry")  # type: ignore[attr-defined]
     sel = _pkg("homeassistant.helpers.selector")
     sel.SelectOptionDict = dict  # type: ignore[attr-defined]
+
+    class EntitySelectorConfig(dict):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+
+    class EntitySelector:
+        def __init__(self, config):
+            self.config = config
+
+    sel.EntitySelectorConfig = EntitySelectorConfig  # type: ignore[attr-defined]
+    sel.EntitySelector = EntitySelector  # type: ignore[attr-defined]
     helpers.selector = sel  # type: ignore[attr-defined]
     _pkg("homeassistant.helpers.aiohttp_client").async_get_clientsession = lambda _h: None  # type: ignore[attr-defined]
     _pkg("homeassistant.helpers.entity_platform").AddConfigEntryEntitiesCallback = object  # type: ignore[attr-defined]
@@ -192,9 +204,12 @@ if str(ROOT) not in sys.path:
 from datetime import datetime, timezone  # noqa: E402
 from custom_components.opensensemap_advanced import aqi  # noqa: E402
 from custom_components.opensensemap_advanced.config_flow import (  # noqa: E402
+    OpenSenseMapConfigFlow,
+    OpenSenseMapOptionsFlowHandler,
     _extract_station_id,
     _format_nearby_options,
     _haversine_km,
+    _push_entity_selector,
 )
 from custom_components.opensensemap_advanced.coordinator import (  # noqa: E402
     OpenSenseMapSensorData,
@@ -462,6 +477,40 @@ class TestManifestAndTranslations(unittest.TestCase):
             self.assertNotIn("https://", raw, f"Hardcoded URL in {trans_path}")
             trans = json.loads(raw)
             self.assertEqual(leaf_keys(trans), base_keys, f"Key mismatch in {trans_path}")
+
+
+class TestPushEntitySelector(unittest.TestCase):
+    """Tests for push entity selector (allows all sensor entities without device_class filter)."""
+
+    def test_push_entity_selector_allows_all_sensors(self) -> None:
+        sel = _push_entity_selector()
+        self.assertEqual(sel.config, {"domain": "sensor"})
+        self.assertNotIn("device_class", sel.config)
+
+    def test_config_and_options_flow_do_not_filter_by_device_class(self) -> None:
+        flow = OpenSenseMapConfigFlow()
+        flow.station_id = "5cd9440aff898b001a3ba6c0"
+        flow.station_name = "Test Box"
+        flow.pull_enabled = False
+        flow.push_enabled = True
+        flow.api_key = "secret"
+        flow.station_sensors = [
+            {"_id": "s_pres", "title": "Luftdruck", "sensorType": "WS90", "unit": "hPa"},
+        ]
+        shown: list[dict] = []
+        flow.async_show_form = lambda **kw: (shown.append(kw), kw)[1]  # type: ignore[method-assign]
+        asyncio.run(flow.async_step_push_config())
+        self.assertEqual(next(iter(shown[0]["data_schema"].values())).config, {"domain": "sensor"})
+
+        opt_flow = OpenSenseMapOptionsFlowHandler()
+        opt_flow.config_entry = types.SimpleNamespace(options={})  # type: ignore[assignment]
+        opt_flow.station_sensors = flow.station_sensors
+        opt_shown: list[dict] = []
+        opt_flow.async_show_form = lambda **kw: (opt_shown.append(kw), kw)[1]  # type: ignore[method-assign]
+        asyncio.run(opt_flow.async_step_push_config())
+        self.assertEqual(
+            next(iter(opt_shown[0]["data_schema"].values())).config, {"domain": "sensor"}
+        )
 
 
 if __name__ == "__main__":

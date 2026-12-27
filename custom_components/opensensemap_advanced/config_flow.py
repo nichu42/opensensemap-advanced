@@ -174,42 +174,11 @@ class InvalidStation(HomeAssistantError):
     """Error to indicate the station ID is invalid."""
 
 
-def _determine_selector_device_class(title: str, unit: str) -> str | None:
-    """Determine the Home Assistant device class for filtering entity selector."""
-    title_lower = title.lower()
-    unit_lower = unit.lower()
-
-    if "temp" in title_lower or unit_lower in ("°c", "°f", "k"):
-        return "temperature"
-    if "humid" in title_lower or unit_lower == "%":
-        if "batt" in title_lower:
-            return "battery"
-        return "humidity"
-    if "pressure" in title_lower or unit_lower in ("hpa", "pa", "bar"):
-        return "pressure"
-    if "lux" in unit_lower or "lx" in unit_lower or "light" in title_lower or "illu" in title_lower:
-        return "illuminance"
-    if "pm2.5" in title_lower or "pm25" in title_lower:
-        return "pm25"
-    if "pm10" in title_lower:
-        return "pm10"
-    if "pm1" in title_lower:
-        return "pm1"
-    if "co2" in title_lower or "carbon dioxide" in title_lower:
-        return "carbon_dioxide"
-    if "co" in title_lower or "carbon monoxide" in title_lower:
-        return "carbon_monoxide"
-    if "no2" in title_lower or "nitrogen dioxide" in title_lower:
-        return "nitrogen_dioxide"
-    if "aqi" in title_lower or "air quality" in title_lower:
-        return "aqi"
-    if "voltage" in title_lower or unit_lower in ("v", "mv"):
-        return "voltage"
-    if "batt" in title_lower or "akku" in title_lower:
-        return "battery"
-    if "wind" in title_lower or unit_lower in ("m/s", "km/h", "mph"):
-        return "wind_speed"
-    return None
+def _push_entity_selector() -> selector.EntitySelector:
+    """Entity selector for push sensor mapping (all sensor entities, searchable)."""
+    return selector.EntitySelector(
+        selector.EntitySelectorConfig(domain="sensor")
+    )
 
 
 def _aqi_system_selector() -> selector.SelectSelector:
@@ -457,20 +426,12 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
             sensor_type = sensor.get("sensorType", "")
             sensor_unit = sensor.get("unit", "")
 
-            # Restrict dropdown list to matching device class if detected
-            device_class = _determine_selector_device_class(sensor_name, sensor_unit)
-            selector_config: dict[str, Any] = {"domain": "sensor"}
-            if device_class:
-                selector_config["device_class"] = device_class
-
-            # Show form for the current sensor
+            # Show form for the current sensor (all sensor entities, searchable)
             return self.async_show_form(
                 step_id="push_config",
                 data_schema=vol.Schema(
                     {
-                        vol.Optional("entity_id"): selector.EntitySelector(
-                            selector.EntitySelectorConfig(**selector_config)
-                        ),
+                        vol.Optional("entity_id"): _push_entity_selector(),
                     }
                 ),
                 description_placeholders={
@@ -722,19 +683,13 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
             current_mappings_inverted = {v: k for k, v in current_mappings.items()}
             default_entity = current_mappings_inverted.get(sensor_id, vol.UNDEFINED)
 
-            # Restrict dropdown list to matching device class if detected
-            device_class = _determine_selector_device_class(sensor_name, sensor_unit)
-            selector_config: dict[str, Any] = {"domain": "sensor"}
-            if device_class:
-                selector_config["device_class"] = device_class
-
             return self.async_show_form(
                 step_id="push_config",
                 data_schema=vol.Schema(
                     {
-                        vol.Optional("entity_id", default=default_entity): selector.EntitySelector(
-                            selector.EntitySelectorConfig(**selector_config)
-                        ),
+                        vol.Optional(
+                            "entity_id", default=default_entity
+                        ): _push_entity_selector(),
                     }
                 ),
                 description_placeholders={
