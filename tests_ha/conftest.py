@@ -17,12 +17,30 @@
 
 from __future__ import annotations
 
+import socket
+
 import pytest
+import pytest_socket
+
+_REAL_GETHOSTBYNAME_EX = socket.gethostbyname_ex
 
 
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
     """Allow Home Assistant to load custom_components/opensensemap_advanced."""
+    return None
+
+
+@pytest.fixture(autouse=True)
+def allow_real_network_for_live_tests(request: pytest.FixtureRequest) -> None:
+    """Restore real sockets and DNS resolution for tests marked @pytest.mark.live."""
+    if request.node.get_closest_marker("live") is None:
+        return None
+    pytest_socket.enable_socket()
+    socket.socket.connect = pytest_socket._true_connect  # type: ignore[method-assign]
+    socket.getaddrinfo = pytest_socket._true_getaddrinfo
+    socket.gethostbyname = pytest_socket._true_gethostbyname
+    socket.gethostbyname_ex = _REAL_GETHOSTBYNAME_EX
     return None
 
 
