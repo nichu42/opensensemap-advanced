@@ -149,11 +149,8 @@ class OpenSenseMapCoordinator(DataUpdateCoordinator[OpenSenseMapStationData]):
                 if response.status == 404:
                     raise UpdateFailed(f"openSenseMap station {self.station_id} not found")
                 if response.status != 200:
-                    raise aiohttp.ClientResponseError(
-                        response.request_info,
-                        response.history,
-                        status=response.status,
-                        message=f"HTTP {response.status} fetching station data",
+                    raise aiohttp.ClientError(
+                        f"HTTP {response.status} fetching station data"
                     )
                 data = await response.json()
 
@@ -280,7 +277,15 @@ class OpenSenseMapCoordinator(DataUpdateCoordinator[OpenSenseMapStationData]):
         if self._last_device_meta is not None and (name, model) != self._last_device_meta:
             try:
                 dev_reg = dr.async_get(self.hass)
-                if device := dev_reg.async_get_device(identifiers={(DOMAIN, self.station_id)}):
+                if hasattr(dev_reg, "async_get_device_by_identifier"):
+                    device = dev_reg.async_get_device_by_identifier(
+                        (DOMAIN, self.station_id)
+                    )
+                else:
+                    device = dev_reg.async_get_device(
+                        identifiers={(DOMAIN, self.station_id)}
+                    )
+                if device:
                     dev_reg.async_update_device(device.id, name=name, model=model)
             except Exception as err:
                 LOGGER.debug("Failed to update device registry metadata: %s", err)
