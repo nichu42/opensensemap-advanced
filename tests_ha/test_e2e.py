@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 import json
+import logging
 import re
 from typing import Any
 
@@ -76,7 +77,7 @@ def _sample_station_payload(
             {
                 "_id": "s_pres",
                 "title": "Luftdruck",
-                "unit": "hPa",
+                "unit": "Pa",
                 "sensorType": "WS90",
                 "lastMeasurement": {
                     "value": pressure_value,
@@ -129,8 +130,8 @@ async def test_full_setup_pull_and_push(
     )
     hass.states.async_set(
         "sensor.station_temp",
-        "20.0",
-        {"unit_of_measurement": "°C", "device_class": "temperature"},
+        "68.0",
+        {"unit_of_measurement": "°F", "device_class": "temperature"},
     )
     hass.states.async_set(
         "sensor.custom_pm25_template",
@@ -225,16 +226,24 @@ async def test_full_setup_pull_and_push(
     assert hass.states.get(status_eid).state == "active"
     assert int(hass.states.get(aqi_eid).state) > 0
 
-    # 5. Verify Push Mode batches state changes and POSTs to openSenseMap
+    # 5. Verify initial startup push fires after 5s debounce with unit conversions
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=6))
+    await hass.async_block_till_done()
+
+    post_calls = [c for c in aioclient_mock.mock_calls if c[0] == "POST"]
+    assert len(post_calls) == 1
+    assert post_calls[0][2] == {
+        "s_pres": 101325.0,
+        "s_temp": 20.0,
+        "s_pm25": 14.5,
+    }
+    assert post_calls[0][3]["Authorization"] == "valid-api-key"
+
+    # 6. Verify subsequent state change batches & converts after push_interval
     hass.states.async_set(
         "sensor.station_pressure",
         "1015.0",
-        {"unit_of_measurement": "hPa", "device_class": "pressure"},
-    )
-    hass.states.async_set(
-        "sensor.station_temp",
-        "22.2",
-        {"unit_of_measurement": "°C", "device_class": "temperature"},
+        {"unit_of_measurement": "hPa", "device_class": "atmospheric_pressure"},
     )
     await hass.async_block_till_done()
 
@@ -242,20 +251,30 @@ async def test_full_setup_pull_and_push(
     await hass.async_block_till_done()
 
     post_calls = [c for c in aioclient_mock.mock_calls if c[0] == "POST"]
-    assert len(post_calls) == 1
-    assert post_calls[0][2] == {"s_pres": 1015.0, "s_temp": 22.2}
-    assert post_calls[0][3]["Authorization"] == "valid-api-key"
+    assert len(post_calls) == 2
+    assert post_calls[1][2] == {"s_pres": 101500.0}
 
-    # 6. Clean unload
+    # 7. Clean unload
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
 
 
-async def test_push_only_mode(
+async def test_push_only_mode_and_unit_mismatch_warning(
     hass: HomeAssistant,
     aioclient_mock: AiohttpClientMocker,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Push-only mode uploads state changes without creating pull entities."""
+    """Push-only mode uploads converted + raw incompatible values without creating pull entities."""
+    hass.states.async_set(
+        "sensor.station_pressure",
+        "1012.5",
+        {"unit_of_measurement": "hPa", "device_class": "atmospheric_pressure"},
+    )
+    hass.states.async_set(
+        "sensor.rain_rate",
+        "3.2",
+        {"unit_of_measurement": "mm/h"},
+    )
     aioclient_mock.post(PUSH_URL, status=201, json={"message": "ok"})
 
     entry = MockConfigEntry(
@@ -268,29 +287,31 @@ async def test_push_only_mode(
             "push_enabled": True,
             "api_key": "push-only-key",
             CONF_PUSH_INTERVAL: 60,
-            "push_mappings_json": json.dumps({"sensor.station_pressure": "s_pres"}),
+            "push_mappings_json": json.dumps(
+                {
+                    "sensor.station_pressure": "s_pres",
+                    "sensor.rain_rate": "s_rain",
+                }
+            ),
+            "push_sensor_units_json": json.dumps({"s_pres": "Pa", "s_rain": "mm"}),
         },
     )
     entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+
+    with caplog.at_level(logging.WARNING, logger="custom_components.opensensemap_advanced"):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=6))
+        await hass.async_block_till_done()
 
     ent_reg = er.async_get(hass)
     assert er.async_entries_for_config_entry(ent_reg, entry.entry_id) == []
 
-    hass.states.async_set(
-        "sensor.station_pressure",
-        "1012.5",
-        {"unit_of_measurement": "hPa", "device_class": "pressure"},
-    )
-    await hass.async_block_till_done()
-
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=70))
-    await hass.async_block_till_done()
-
     post_calls = [c for c in aioclient_mock.mock_calls if c[0] == "POST"]
     assert len(post_calls) == 1
-    assert post_calls[0][2] == {"s_pres": 1012.5}
+    assert post_calls[0][2] == {"s_pres": 101250.0, "s_rain": 3.2}
+    assert any("Unit mismatch" in rec.message for rec in caplog.records)
 
     assert await hass.config_entries.async_unload(entry.entry_id)
 
