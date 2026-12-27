@@ -44,7 +44,7 @@ Home Assistant includes an official [`opensensemap`](https://www.home-assistant.
    * Opt-in to retain the last known valid sensor values during temporary openSenseMap API or network outages (including timeouts and HTTP `5xx`/`429` responses), so your dashboards and automations don't drop to `unavailable`.
 
 5. **📤 Sensor Data Upload (Exporter / Push Mode)**
-   * Contribute to openSenseMap using your own Home Assistant environmental sensors (Zigbee, ESPHome, RTL_433, templates, etc.) — no senseBox hardware required. Updates are batched locally and sent in a single consolidated HTTP POST request, with a configurable Minimum Push Interval (default `60` seconds) to be polite to the public API.
+   * Contribute to openSenseMap using any Home Assistant sensor entity (Zigbee, ESPHome, RTL_433, weather stations, templates, filter helpers, etc.) — no senseBox hardware required. Compatible measurement units (such as `hPa` ↔ `Pa`, `°F` ↔ `°C`, or `km/h` ↔ `m/s`) are converted automatically to match each senseBox sensor's unit. Updates are seeded on startup/reload, batched locally, and sent in a single consolidated HTTP POST request with a configurable Minimum Push Interval (default `60` seconds) to be polite to the public API.
 
 6. **🌫️ Local Air Quality Index (AQI) Sensor**
    * Automatically computes an **AQI virtual sensor** from your station's PM2.5/PM10 readings — no extra API calls, calculated locally on every update (InstantCast, worst of both pollutants).
@@ -110,7 +110,7 @@ You can adjust all settings anytime under **Settings** ➡️ **Devices & Servic
 
 * **API availability:** The public openSenseMap API can occasionally time out or return temporary `5xx` errors. Enable **Retain last known states on network timeout** in the integration options if you prefer cached values over `unavailable` entities during short outages.
 * **AQI calculation:** The Air Quality Index sensor uses **InstantCast** (computed locally from the latest PM2.5 and/or PM10 readings) rather than 24-hour rolling averages, and requires at least one PM2.5 or PM10 sensor on the station. For European EAQI, the numeric state is the official EEA band number (`1` = Very Good to `6` = Extremely Poor), with the band label and color in the entity attributes.
-* **Push Mode uploads:** Only numeric entity states are uploaded; `unknown` and `unavailable` states are skipped. To avoid hammering the public API, keep **Minimum Push Interval** at `60` seconds or higher.
+* **Push Mode uploads:** Only numeric entity states are uploaded; `unknown` and `unavailable` states are skipped. If an entity's unit cannot be converted to the senseBox sensor's target unit, a one-time warning is logged and the raw value is uploaded as-is. To avoid hammering the public API, keep **Minimum Push Interval** at `60` seconds or higher.
 
 ## 🗑️ Removal
 

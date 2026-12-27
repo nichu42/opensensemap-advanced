@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
 from dataclasses import dataclass
 import json
 import math
@@ -42,6 +43,7 @@ from .const import (
     USER_AGENT,
 )
 from .coordinator import OpenSenseMapCoordinator
+from .units import convert_measurement
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
 
@@ -79,9 +81,37 @@ async def async_setup_entry(
             mappings = {}
 
         if api_key and mappings:
+            sensor_units: dict[str, str] = {}
+            if coordinator is not None and coordinator.data is not None:
+                for sid, sensor_data in coordinator.data.sensors.items():
+                    if sensor_data.unit:
+                        sensor_units[sid] = sensor_data.unit
+            units_str = options.get(
+                "push_sensor_units_json",
+                entry.data.get("push_sensor_units_json", "{}"),
+            )
+            try:
+                stored_units = json.loads(units_str)
+                if isinstance(stored_units, dict):
+                    sensor_units.update(
+                        {
+                            str(k): str(v).strip()
+                            for k, v in stored_units.items()
+                            if isinstance(v, str) and v.strip()
+                        }
+                    )
+            except json.JSONDecodeError:
+                pass
+
             push_interval = options.get(CONF_PUSH_INTERVAL, DEFAULT_PUSH_INTERVAL)
             push_manager = OpenSenseMapPushManager(
-                hass, entry, station_id, api_key, mappings, push_interval
+                hass,
+                entry,
+                station_id,
+                api_key,
+                mappings,
+                push_interval,
+                sensor_units=sensor_units,
             )
             push_manager.start()
 
@@ -127,6 +157,7 @@ class OpenSenseMapPushManager:
         api_key: str,
         mappings: dict[str, str],
         push_interval: int,
+        sensor_units: dict[str, str] | None = None,
     ) -> None:
         """Initialize the push manager."""
         self._hass = hass
@@ -134,16 +165,19 @@ class OpenSenseMapPushManager:
         self._station_id = station_id
         self._api_key = api_key
         self._mappings = mappings  # dict of ha_entity_id -> opensensemap_sensor_id
+        self._sensor_units: dict[str, str] = dict(sensor_units) if sensor_units else {}
         self._push_interval = max(MIN_PUSH_INTERVAL, int(push_interval))
 
         self._buffer: dict[str, float] = {}
         self._unsub_listeners: list[Any] = []
         self._unsub_push: Any = None
-        self._last_push_time: float = 0.0
+        self._last_push_time: float | None = None
         self._last_push_failed: bool = False
+        self._logged_conversions: set[tuple[str, str]] = set()
+        self._logged_unit_warnings: set[tuple[str, str]] = set()
 
     def start(self) -> None:
-        """Start listening to state changes on mapped entities."""
+        """Start listening to state changes on mapped entities and seed an initial push."""
         self.stop()
         LOGGER.info(
             "Starting openSenseMap push exporter for station %s with %d entity mappings",
@@ -157,6 +191,17 @@ class OpenSenseMapPushManager:
             )
             self._unsub_listeners.append(unsub)
 
+        # Seed the buffer from current entity states so slow-changing sensors
+        # are uploaded promptly after Home Assistant starts or reloads.
+        states = getattr(self._hass, "states", None)
+        if states is not None:
+            for entity_id in self._mappings:
+                current_state = states.get(entity_id)
+                if current_state is not None:
+                    self._buffer_state(entity_id, current_state)
+            if self._buffer:
+                self._schedule_push()
+
     def stop(self) -> None:
         """Stop listening and clear schedules."""
         if self._unsub_push:
@@ -167,6 +212,71 @@ class OpenSenseMapPushManager:
             unsub()
         self._unsub_listeners.clear()
         self._buffer.clear()
+        self._logged_conversions.clear()
+        self._logged_unit_warnings.clear()
+        self._last_push_time = None
+
+    def _buffer_state(self, entity_id: str, state: Any) -> bool:
+        """Parse, convert if needed, and buffer a numeric entity state."""
+        if not entity_id or not state or state.state in ("unavailable", "unknown"):
+            return False
+
+        try:
+            value = float(state.state)
+        except (TypeError, ValueError):
+            # Skip if the state is not a parseable number
+            return False
+
+        if not math.isfinite(value):
+            return False
+
+        sensor_id = self._mappings.get(entity_id)
+        if not sensor_id:
+            return False
+
+        attrs = getattr(state, "attributes", None)
+        source_unit = (
+            attrs.get("unit_of_measurement") if isinstance(attrs, Mapping) else None
+        )
+        target_unit = self._sensor_units.get(sensor_id)
+
+        result = convert_measurement(value, source_unit, target_unit)
+        key = (entity_id, sensor_id)
+        if result.status == "converted" and key not in self._logged_conversions:
+            LOGGER.info(
+                "Converting push values for %s from '%s' to '%s' (senseBox sensor %s)",
+                entity_id,
+                result.source_unit,
+                result.target_unit,
+                sensor_id,
+            )
+            self._logged_conversions.add(key)
+        elif result.status == "incompatible" and key not in self._logged_unit_warnings:
+            LOGGER.warning(
+                "Unit mismatch for %s ('%s') -> senseBox sensor %s ('%s'): "
+                "cannot convert automatically, uploading raw value",
+                entity_id,
+                result.source_unit,
+                sensor_id,
+                result.target_unit,
+            )
+            self._logged_unit_warnings.add(key)
+
+        self._buffer[sensor_id] = result.value
+        return True
+
+    def _schedule_push(self) -> None:
+        """Schedule a batched push respecting the minimum push interval."""
+        if self._unsub_push:
+            return
+
+        if self._last_push_time is None:
+            delay = 5.0
+        else:
+            now = asyncio.get_running_loop().time()
+            elapsed = now - self._last_push_time
+            delay = max(5.0, float(self._push_interval) - elapsed)
+        self._unsub_push = async_call_later(self._hass, delay, self._async_push_data)
 
     @callback
     def _handle_state_change(self, event: Event) -> None:
@@ -174,30 +284,8 @@ class OpenSenseMapPushManager:
         entity_id = event.data.get("entity_id")
         new_state = event.data.get("new_state")
 
-        if not entity_id or not new_state or new_state.state in ("unavailable", "unknown"):
-            return
-
-        try:
-            value = float(new_state.state)
-        except ValueError:
-            # Skip if the state is not a parseable number
-            return
-
-        if not math.isfinite(value):
-            return
-
-        sensor_id = self._mappings.get(entity_id)
-        if not sensor_id:
-            return
-
-        self._buffer[sensor_id] = value
-
-        # Schedule push if not already scheduled
-        if not self._unsub_push:
-            now = asyncio.get_running_loop().time()
-            elapsed = now - self._last_push_time
-            delay = max(5.0, float(self._push_interval) - elapsed)
-            self._unsub_push = async_call_later(self._hass, delay, self._async_push_data)
+        if self._buffer_state(entity_id, new_state):
+            self._schedule_push()
 
     async def _async_push_data(self, *_: Any) -> None:
         """Send all buffered measurements in a single POST request."""

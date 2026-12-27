@@ -210,6 +210,8 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
 
         # Target mappings to build: ha_entity_id -> opensensemap_sensor_id
         self.push_mappings: dict[str, str] = {}
+        # Expected target units: opensensemap_sensor_id -> unit string
+        self.push_sensor_units: dict[str, str] = {}
         self.current_sensor_index: int = 0
 
         self.scan_interval: int = DEFAULT_SCAN_INTERVAL
@@ -388,6 +390,7 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
             if not errors:
                 self.current_sensor_index = 0
                 self.push_mappings = {}
+                self.push_sensor_units = {}
                 return await self.async_step_push_config()
 
         return self.async_show_form(
@@ -413,9 +416,13 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
             entity_id = user_input.get("entity_id")
             sensor = self.station_sensors[self.current_sensor_index]
 
-            # Save the mapping if an entity was selected
+            # Save the mapping and target unit if an entity was selected
             if entity_id:
-                self.push_mappings[entity_id] = sensor["_id"]
+                sensor_id = sensor["_id"]
+                self.push_mappings[entity_id] = sensor_id
+                sensor_unit = sensor.get("unit", "")
+                if isinstance(sensor_unit, str) and sensor_unit.strip():
+                    self.push_sensor_units[sensor_id] = sensor_unit.strip()
 
             self.current_sensor_index += 1
 
@@ -498,6 +505,7 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 "push_enabled": self.push_enabled,
                 "api_key": self.api_key,
                 "push_mappings_json": json.dumps(self.push_mappings),
+                "push_sensor_units_json": json.dumps(self.push_sensor_units),
                 CONF_PUSH_INTERVAL: DEFAULT_PUSH_INTERVAL,
             },
         )
@@ -521,6 +529,7 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
         self.new_options: dict[str, Any] = {}
         self.station_sensors: list[dict[str, Any]] = []
         self.push_mappings: dict[str, str] = {}
+        self.push_sensor_units: dict[str, str] = {}
         self.current_sensor_index: int = 0
 
     async def _async_get_station_sensors(self, station_id: str) -> list[dict[str, Any]]:
@@ -577,9 +586,11 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
                     else:
                         self.current_sensor_index = 0
                         self.push_mappings = {}
+                        self.push_sensor_units = {}
                         return await self.async_step_push_config()
                 else:
                     self.new_options["push_mappings_json"] = "{}"
+                    self.new_options["push_sensor_units_json"] = "{}"
                     return self.async_create_entry(title="", data=self.new_options)
 
         # Retrieve current configuration values
@@ -658,7 +669,11 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
             sensor = self.station_sensors[self.current_sensor_index]
 
             if entity_id:
-                self.push_mappings[entity_id] = sensor["_id"]
+                sensor_id = sensor["_id"]
+                self.push_mappings[entity_id] = sensor_id
+                sensor_unit = sensor.get("unit", "")
+                if isinstance(sensor_unit, str) and sensor_unit.strip():
+                    self.push_sensor_units[sensor_id] = sensor_unit.strip()
 
             self.current_sensor_index += 1
 
@@ -701,4 +716,5 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
 
         # Save all options on completion
         self.new_options["push_mappings_json"] = json.dumps(self.push_mappings)
+        self.new_options["push_sensor_units_json"] = json.dumps(self.push_sensor_units)
         return self.async_create_entry(title="", data=self.new_options)

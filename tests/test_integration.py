@@ -26,6 +26,7 @@ from pathlib import Path
 import sys
 import types
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 COMPONENT = ROOT / "custom_components" / "opensensemap_advanced"
@@ -202,7 +203,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from datetime import datetime, timezone  # noqa: E402
-from custom_components.opensensemap_advanced import aqi  # noqa: E402
+from custom_components.opensensemap_advanced import (  # noqa: E402
+    OpenSenseMapPushManager,
+    aqi,
+    units,
+)
 from custom_components.opensensemap_advanced.config_flow import (  # noqa: E402
     OpenSenseMapConfigFlow,
     OpenSenseMapOptionsFlowHandler,
@@ -511,6 +516,180 @@ class TestPushEntitySelector(unittest.TestCase):
         self.assertEqual(
             next(iter(opt_shown[0]["data_schema"].values())).config, {"domain": "sensor"}
         )
+
+
+class TestPushUnitConversion(unittest.TestCase):
+    """Tests for push-mode unit conversion and mismatch detection."""
+
+    def test_pressure_conversions(self) -> None:
+        res = units.convert_measurement(1013.25, "hPa", "Pa")
+        self.assertEqual(res.status, "converted")
+        self.assertAlmostEqual(res.value, 101325.0)
+
+        res = units.convert_measurement(101325.0, "Pa", "hPa")
+        self.assertEqual(res.status, "converted")
+        self.assertAlmostEqual(res.value, 1013.25)
+
+        res = units.convert_measurement(1013.25, "hPa", "mbar")
+        self.assertEqual(res.status, "unchanged")
+        self.assertAlmostEqual(res.value, 1013.25)
+
+        res = units.convert_measurement(29.92, "inHg", "hPa")
+        self.assertEqual(res.status, "converted")
+        self.assertAlmostEqual(res.value, 1013.207489, places=3)
+
+    def test_temperature_conversions(self) -> None:
+        res = units.convert_measurement(68.0, "°F", "°C")
+        self.assertEqual(res.status, "converted")
+        self.assertAlmostEqual(res.value, 20.0)
+
+        res = units.convert_measurement(20.0, "°C", "°F")
+        self.assertEqual(res.status, "converted")
+        self.assertAlmostEqual(res.value, 68.0)
+
+        res = units.convert_measurement(293.15, "K", "°C")
+        self.assertEqual(res.status, "converted")
+        self.assertAlmostEqual(res.value, 20.0)
+
+        res = units.convert_measurement(21.5, "°C", "c")
+        self.assertEqual(res.status, "unchanged")
+        self.assertAlmostEqual(res.value, 21.5)
+
+    def test_speed_length_and_other_conversions(self) -> None:
+        self.assertAlmostEqual(
+            units.convert_measurement(36.0, "km/h", "m/s").value, 10.0
+        )
+        self.assertAlmostEqual(
+            units.convert_measurement(1.0, "in", "mm").value, 25.4
+        )
+        self.assertAlmostEqual(
+            units.convert_measurement(1.0, "in/h", "mm/h").value, 25.4
+        )
+        self.assertAlmostEqual(
+            units.convert_measurement(3300.0, "mV", "V").value, 3.3
+        )
+        self.assertAlmostEqual(
+            units.convert_measurement(100.0, "µW/cm²", "W/m²").value, 1.0
+        )
+        self.assertEqual(
+            units.convert_measurement(12.0, "μg/m³", "ug/m3").status, "unchanged"
+        )
+        self.assertEqual(
+            units.convert_measurement(500.0, "lx", "lux").status, "unchanged"
+        )
+
+    def test_missing_and_incompatible_units(self) -> None:
+        self.assertEqual(units.convert_measurement(42.0, None, "hPa").status, "unchanged")
+        self.assertEqual(units.convert_measurement(42.0, "hPa", "").status, "unchanged")
+
+        bad = units.convert_measurement(1013.0, "°C", "hPa")
+        self.assertEqual(bad.status, "incompatible")
+        self.assertEqual(bad.value, 1013.0)
+
+        rate_vs_total = units.convert_measurement(2.5, "mm/h", "mm")
+        self.assertEqual(rate_vs_total.status, "incompatible")
+        self.assertEqual(rate_vs_total.value, 2.5)
+
+
+class TestPushManagerInitialPushAndUnits(unittest.TestCase):
+    """Tests for initial push seeding, unit conversion, and one-time mismatch warnings."""
+
+    def test_initial_push_converts_units_and_skips_unavailable(self) -> None:
+        states_map = {
+            "sensor.ws90_pressure": types.SimpleNamespace(
+                state="1013.25",
+                attributes=types.MappingProxyType({"unit_of_measurement": "hPa"}),
+            ),
+            "sensor.ws90_temp": types.SimpleNamespace(
+                state="unavailable",
+                attributes=types.MappingProxyType({"unit_of_measurement": "°C"}),
+            ),
+            "sensor.bad_unit": types.SimpleNamespace(
+                state="12.5",
+                attributes=types.MappingProxyType({"unit_of_measurement": "mm/h"}),
+            ),
+        }
+        hass = types.SimpleNamespace(
+            states=types.SimpleNamespace(get=lambda eid: states_map.get(eid))
+        )
+        entry = types.SimpleNamespace(entry_id="entry_1")
+        scheduled: list[float] = []
+
+        def fake_call_later(_hass, delay, _cb):
+            scheduled.append(delay)
+            return lambda: None
+
+        def fake_track(_hass, _eid, _cb):
+            return lambda: None
+
+        mgr = OpenSenseMapPushManager(
+            hass,  # type: ignore[arg-type]
+            entry,  # type: ignore[arg-type]
+            "5cd9440aff898b001a3ba6c0",
+            "api-key",
+            {
+                "sensor.ws90_pressure": "s_pres",
+                "sensor.ws90_temp": "s_temp",
+                "sensor.bad_unit": "s_rain",
+            },
+            60,
+            sensor_units={"s_pres": "Pa", "s_temp": "°C", "s_rain": "mm"},
+        )
+
+        with (
+            patch(
+                "custom_components.opensensemap_advanced.async_call_later",
+                side_effect=fake_call_later,
+            ),
+            patch(
+                "custom_components.opensensemap_advanced.async_track_state_change_event",
+                side_effect=fake_track,
+            ),
+            self.assertLogs(
+                "custom_components.opensensemap_advanced", level="WARNING"
+            ) as cm,
+        ):
+            mgr.start()
+            mgr._buffer_state("sensor.bad_unit", states_map["sensor.bad_unit"])
+
+        self.assertEqual(scheduled, [5.0])
+        self.assertAlmostEqual(mgr._buffer["s_pres"], 101325.0)
+        self.assertNotIn("s_temp", mgr._buffer)
+        self.assertAlmostEqual(mgr._buffer["s_rain"], 12.5)
+        mismatch_warnings = [m for m in cm.output if "Unit mismatch" in m]
+        self.assertEqual(len(mismatch_warnings), 1)
+
+    def test_start_does_not_schedule_when_no_valid_initial_states(self) -> None:
+        hass = types.SimpleNamespace(
+            states=types.SimpleNamespace(
+                get=lambda _eid: types.SimpleNamespace(state="unknown", attributes={})
+            )
+        )
+        entry = types.SimpleNamespace(entry_id="entry_1")
+        scheduled: list[float] = []
+
+        mgr = OpenSenseMapPushManager(
+            hass,  # type: ignore[arg-type]
+            entry,  # type: ignore[arg-type]
+            "5cd9440aff898b001a3ba6c0",
+            "api-key",
+            {"sensor.ws90_temp": "s_temp"},
+            60,
+        )
+        with (
+            patch(
+                "custom_components.opensensemap_advanced.async_call_later",
+                side_effect=lambda _h, d, _cb: (scheduled.append(d), lambda: None)[1],
+            ),
+            patch(
+                "custom_components.opensensemap_advanced.async_track_state_change_event",
+                return_value=lambda: None,
+            ),
+        ):
+            mgr.start()
+
+        self.assertEqual(scheduled, [])
+        self.assertEqual(mgr._buffer, {})
 
 
 if __name__ == "__main__":
