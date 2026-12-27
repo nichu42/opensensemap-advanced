@@ -125,12 +125,17 @@ async def test_full_setup_pull_and_push(
     hass.states.async_set(
         "sensor.station_pressure",
         "1013.25",
-        {"unit_of_measurement": "hPa", "device_class": "pressure"},
+        {"unit_of_measurement": "hPa", "device_class": "atmospheric_pressure"},
     )
     hass.states.async_set(
         "sensor.station_temp",
         "20.0",
         {"unit_of_measurement": "°C", "device_class": "temperature"},
+    )
+    hass.states.async_set(
+        "sensor.custom_pm25_template",
+        "14.5",
+        {"unit_of_measurement": "µg/m³"},
     )
 
     aioclient_mock.get(NEARBY_RE, json=[])
@@ -155,7 +160,7 @@ async def test_full_setup_pull_and_push(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "push_api_key"
 
-    # 2. Enter API key and map pressure + temperature, skip PM sensors
+    # 2. Enter API key and map atmospheric_pressure, temperature, and device_class-less template
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
         {"api_key": "valid-api-key"},
@@ -169,7 +174,9 @@ async def test_full_setup_pull_and_push(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"entity_id": "sensor.station_temp"}
     )
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"entity_id": "sensor.custom_pm25_template"}
+    )
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
 
     # 3. Configure pull options and finish entry creation
