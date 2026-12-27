@@ -35,4 +35,4 @@ jobs:
           OPENSENSEMAP_TEST_BOX_ID: ${{ secrets.OPENSENSEMAP_TEST_BOX_ID }}
           OPENSENSEMAP_TEST_API_KEY: ${{ secrets.OPENSENSEMAP_TEST_API_KEY }}
           OPENSENSEMAP_REQUIRE_LIVE: "1"
-        run: .venv/bin/pytest tests_ha/test_live_smoke.py -v --enable-socket -m live
+        run: .venv/bin/pytest tests_ha/test_live_smoke.py -v --force-enable-socket -m live
