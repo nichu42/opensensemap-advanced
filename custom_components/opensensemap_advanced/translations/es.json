@@ -22,9 +22,46 @@
       },
       "push_config": {
         "title": "Asociar sensores de la senseBox",
-        "description": "Asocia una entidad local de Home Assistant al sensor de openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nSelecciona la entidad local a exportar, o déjala en blanco para omitir:",
+        "description": "Sensor {sensor_index} de {sensor_total}: asocia una entidad local de Home Assistant a este sensor de openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nSelecciona la entidad local a exportar, o déjala en blanco para omitir:",
         "data": {
           "entity_id": "Entidad local"
+        }
+      },
+      "push_test": {
+        "title": "Probar envío Push",
+        "description": "Revisa tus sensores asociados a continuación. Puedes realizar un envío de prueba en vivo ahora y verificar los valores en [openSenseMap]({station_url}) antes de continuar:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Enviar prueba ahora",
+          "push_remap": "Reasociar sensores",
+          "push_edit_api_key": "Cambiar clave API",
+          "push_continue": "Continuar sin probar"
+        }
+      },
+      "push_test_ok": {
+        "title": "Envío de prueba exitoso",
+        "description": "¡Se subieron {uploaded_count} medición(es) correctamente a openSenseMap! Revisa tu estación en [openSenseMap]({station_url}) para verificar los valores en vivo:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Continuar",
+          "push_test_send": "Enviar prueba de nuevo",
+          "push_remap": "Reasociar sensores",
+          "push_edit_api_key": "Cambiar clave API"
+        }
+      },
+      "push_test_failed": {
+        "title": "Error en el envío de prueba",
+        "description": "El envío de prueba a [openSenseMap]({station_url}) falló ({error_detail}). Comprueba tu clave API o las asociaciones de sensores e inténtalo de nuevo:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Reintentar envío de prueba",
+          "push_edit_api_key": "Cambiar clave API",
+          "push_remap": "Reasociar sensores",
+          "push_continue": "Continuar de todos modos"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Cambiar clave API de Push",
+        "description": "Introduce la clave API actualizada de tu perfil de openSenseMap. Tus sensores asociados se conservarán.",
+        "data": {
+          "api_key": "Clave API de openSenseMap"
         }
       },
       "pull_config": {
@@ -80,9 +117,46 @@
       },
       "push_config": {
         "title": "Asociar sensores de la senseBox",
-        "description": "Asocia una entidad local de Home Assistant al sensor de openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nSelecciona la entidad local a exportar, o déjala en blanco para omitir:",
+        "description": "Sensor {sensor_index} de {sensor_total}: asocia una entidad local de Home Assistant a este sensor de openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nSelecciona la entidad local a exportar, o déjala en blanco para omitir:",
         "data": {
           "entity_id": "Entidad local"
+        }
+      },
+      "push_test": {
+        "title": "Probar envío Push",
+        "description": "Revisa tus sensores asociados a continuación. Puedes realizar un envío de prueba en vivo ahora y verificar los valores en [openSenseMap]({station_url}) antes de continuar:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Enviar prueba ahora",
+          "push_remap": "Reasociar sensores",
+          "push_edit_api_key": "Cambiar clave API",
+          "push_continue": "Continuar sin probar"
+        }
+      },
+      "push_test_ok": {
+        "title": "Envío de prueba exitoso",
+        "description": "¡Se subieron {uploaded_count} medición(es) correctamente a openSenseMap! Revisa tu estación en [openSenseMap]({station_url}) para verificar los valores en vivo:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Continuar",
+          "push_test_send": "Enviar prueba de nuevo",
+          "push_remap": "Reasociar sensores",
+          "push_edit_api_key": "Cambiar clave API"
+        }
+      },
+      "push_test_failed": {
+        "title": "Error en el envío de prueba",
+        "description": "El envío de prueba a [openSenseMap]({station_url}) falló ({error_detail}). Comprueba tu clave API o las asociaciones de sensores e inténtalo de nuevo:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Reintentar envío de prueba",
+          "push_edit_api_key": "Cambiar clave API",
+          "push_remap": "Reasociar sensores",
+          "push_continue": "Continuar de todos modos"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Cambiar clave API de Push",
+        "description": "Introduce la clave API actualizada de tu perfil de openSenseMap. Tus sensores asociados se conservarán.",
+        "data": {
+          "api_key": "Clave API de openSenseMap"
         }
       }
     },

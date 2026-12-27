@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 import json
 import math
@@ -30,7 +31,7 @@ import aiohttp
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -54,6 +55,7 @@ from .const import (
     MIN_SCAN_INTERVAL,
     USER_AGENT,
 )
+from .units import convert_measurement
 
 STATION_ID_PATTERN = re.compile(r"^[0-9a-zA-Z]{24}$")
 NEARBY_RADII_METERS = (5000, 25000)
@@ -181,6 +183,125 @@ def _push_entity_selector() -> selector.EntitySelector:
     )
 
 
+def _build_push_preview(
+    hass: HomeAssistant | None,
+    station_sensors: list[dict[str, Any]],
+    push_mappings: dict[str, str],
+    push_sensor_units: dict[str, str],
+) -> tuple[dict[str, float], str]:
+    """Build a test-push payload and markdown summary of currently mapped sensors."""
+    inverted = {sensor_id: entity_id for entity_id, sensor_id in push_mappings.items()}
+    states = getattr(hass, "states", None) if hass is not None else None
+
+    payload: dict[str, float] = {}
+    lines: list[str] = []
+
+    for sensor in station_sensors:
+        sensor_id = sensor.get("_id")
+        if not sensor_id or sensor_id not in inverted:
+            continue
+        entity_id = inverted[sensor_id]
+        title = sensor.get("title", "Sensor")
+        target_unit = push_sensor_units.get(sensor_id) or (sensor.get("unit") or "").strip() or None
+
+        state = states.get(entity_id) if states is not None else None
+        if state is None or state.state in ("unavailable", "unknown"):
+            raw_label = state.state if state is not None else "unavailable"
+            lines.append(f"• **{title}** (`{entity_id}`): — ({raw_label})")
+            continue
+
+        try:
+            value = float(state.state)
+        except (TypeError, ValueError):
+            lines.append(f"• **{title}** (`{entity_id}`): — ({state.state})")
+            continue
+
+        if not math.isfinite(value):
+            lines.append(f"• **{title}** (`{entity_id}`): — ({state.state})")
+            continue
+
+        attrs = getattr(state, "attributes", None)
+        source_unit = (
+            attrs.get("unit_of_measurement") if isinstance(attrs, Mapping) else None
+        )
+        result = convert_measurement(value, source_unit, target_unit)
+        payload[sensor_id] = result.value
+
+        if result.status == "converted":
+            lines.append(
+                f"• **{title}** (`{entity_id}`): {value} {source_unit} → **{result.value} {target_unit}**"
+            )
+        elif result.status == "incompatible":
+            lines.append(
+                f"• **{title}** (`{entity_id}`): ⚠️ {value} {source_unit} ≠ {target_unit}"
+            )
+        else:
+            unit_display = target_unit or source_unit or ""
+            suffix = f" {unit_display}" if unit_display else ""
+            lines.append(f"• **{title}** (`{entity_id}`): {result.value}{suffix}")
+
+    return payload, "\n".join(lines) if lines else "—"
+
+
+async def _async_send_test_push(
+    hass: HomeAssistant,
+    station_id: str,
+    api_key: str,
+    payload: dict[str, float],
+) -> tuple[bool, str | None]:
+    """Send a one-shot test measurement batch to openSenseMap and report outcome."""
+    url = f"https://api.opensensemap.org/boxes/{station_id}/data"
+    headers = {
+        "Authorization": api_key,
+        "Content-Type": "application/json",
+        "User-Agent": USER_AGENT,
+    }
+    session = async_get_clientsession(hass)
+
+    try:
+        async with session.post(
+            url,
+            json=payload,
+            headers=headers,
+            timeout=aiohttp.ClientTimeout(total=10),
+        ) as response:
+            if response.status in (200, 201):
+                return True, None
+            body = (await response.text()).strip()[:120]
+            if response.status in (401, 403):
+                return False, f"HTTP {response.status} (API key / unauthorized)"
+            detail = f"HTTP {response.status}: {body}" if body else f"HTTP {response.status}"
+            return False, detail
+    except (
+        asyncio.TimeoutError,
+        aiohttp.ClientError,
+        socket.gaierror,
+        ValueError,
+    ) as err:
+        detail = str(err).strip()[:120] or type(err).__name__
+        return False, detail
+
+
+PUSH_TEST_MENU_INITIAL = [
+    "push_test_send",
+    "push_remap",
+    "push_edit_api_key",
+    "push_continue",
+]
+PUSH_TEST_MENU_OK = [
+    "push_continue",
+    "push_test_send",
+    "push_remap",
+    "push_edit_api_key",
+]
+PUSH_TEST_MENU_FAILED = [
+    "push_test_send",
+    "push_edit_api_key",
+    "push_remap",
+    "push_continue",
+]
+
+
 def _aqi_system_selector() -> selector.SelectSelector:
     """Dropdown selector for the AQI standard (codes with human labels)."""
     return selector.SelectSelector(
@@ -212,7 +333,11 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
         self.push_mappings: dict[str, str] = {}
         # Expected target units: opensensemap_sensor_id -> unit string
         self.push_sensor_units: dict[str, str] = {}
+        # Previous mappings used as defaults when re-mapping
+        self._prefill_mappings: dict[str, str] = {}
         self.current_sensor_index: int = 0
+        self._last_test_uploaded_count: int = 0
+        self._last_test_error: str = ""
 
         self.scan_interval: int = DEFAULT_SCAN_INTERVAL
         self.retain_state: bool = False
@@ -391,6 +516,7 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
                 self.current_sensor_index = 0
                 self.push_mappings = {}
                 self.push_sensor_units = {}
+                self._prefill_mappings = {}
                 return await self.async_step_push_config()
 
         return self.async_show_form(
@@ -429,26 +555,164 @@ class OpenSenseMapConfigFlow(ConfigFlow, domain=DOMAIN):
         # Check if we have more sensors to map
         if self.current_sensor_index < len(self.station_sensors):
             sensor = self.station_sensors[self.current_sensor_index]
+            sensor_id = sensor["_id"]
             sensor_name = sensor.get("title", "Sensor")
             sensor_type = sensor.get("sensorType", "")
             sensor_unit = sensor.get("unit", "")
+
+            prefill_inverted = {v: k for k, v in self._prefill_mappings.items()}
+            default_entity = prefill_inverted.get(sensor_id, vol.UNDEFINED)
 
             # Show form for the current sensor (all sensor entities, searchable)
             return self.async_show_form(
                 step_id="push_config",
                 data_schema=vol.Schema(
                     {
-                        vol.Optional("entity_id"): _push_entity_selector(),
+                        vol.Optional(
+                            "entity_id", default=default_entity
+                        ): _push_entity_selector(),
                     }
                 ),
                 description_placeholders={
+                    "sensor_index": str(self.current_sensor_index + 1),
+                    "sensor_total": str(len(self.station_sensors)),
                     "sensor_name": sensor_name,
                     "sensor_type": sensor_type or "Unknown type",
                     "sensor_unit": sensor_unit or "No Unit",
                 },
             )
 
-        # All sensors mapped, proceed to pull config or finish
+        # Offer a live test push before finishing if at least one sensor was mapped
+        if self.push_mappings:
+            return await self.async_step_push_test()
+
+        return await self.async_step_push_continue()
+
+    async def async_step_push_test(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show mapped sensor preview and let the user run an optional test push."""
+        _, summary = _build_push_preview(
+            self.hass,
+            self.station_sensors,
+            self.push_mappings,
+            self.push_sensor_units,
+        )
+        return self.async_show_menu(
+            step_id="push_test",
+            menu_options=PUSH_TEST_MENU_INITIAL,
+            description_placeholders={
+                "mapping_summary": summary,
+                "station_url": f"https://opensensemap.org/explore/{self.station_id}",
+            },
+        )
+
+    async def async_step_push_test_send(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Send a live test push and show the outcome so the user can verify it."""
+        payload, _ = _build_push_preview(
+            self.hass,
+            self.station_sensors,
+            self.push_mappings,
+            self.push_sensor_units,
+        )
+
+        if not payload:
+            self._last_test_error = (
+                f"0/{len(self.push_mappings)} unavailable / unknown"
+            )
+            return await self.async_step_push_test_failed()
+
+        ok, error_detail = await _async_send_test_push(
+            self.hass, self.station_id, self.api_key, payload
+        )
+        if ok:
+            self._last_test_uploaded_count = len(payload)
+            return await self.async_step_push_test_ok()
+
+        self._last_test_error = error_detail or "Unknown error"
+        return await self.async_step_push_test_failed()
+
+    async def async_step_push_test_ok(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show successful test push menu so the user can inspect live readings."""
+        _, summary = _build_push_preview(
+            self.hass,
+            self.station_sensors,
+            self.push_mappings,
+            self.push_sensor_units,
+        )
+        return self.async_show_menu(
+            step_id="push_test_ok",
+            menu_options=PUSH_TEST_MENU_OK,
+            description_placeholders={
+                "uploaded_count": str(self._last_test_uploaded_count),
+                "mapping_summary": summary,
+                "station_url": f"https://opensensemap.org/explore/{self.station_id}",
+            },
+        )
+
+    async def async_step_push_test_failed(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show failed test push menu so the user can fix API key or mappings."""
+        _, summary = _build_push_preview(
+            self.hass,
+            self.station_sensors,
+            self.push_mappings,
+            self.push_sensor_units,
+        )
+        return self.async_show_menu(
+            step_id="push_test_failed",
+            menu_options=PUSH_TEST_MENU_FAILED,
+            description_placeholders={
+                "error_detail": self._last_test_error or "Unknown error",
+                "mapping_summary": summary,
+                "station_url": f"https://opensensemap.org/explore/{self.station_id}",
+            },
+        )
+
+    async def async_step_push_remap(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Return to sensor mapping with the current choices pre-filled."""
+        self._prefill_mappings = dict(self.push_mappings)
+        self.push_mappings = {}
+        self.push_sensor_units = {}
+        self.current_sensor_index = 0
+        return await self.async_step_push_config()
+
+    async def async_step_push_edit_api_key(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Update the push API key without losing mapped sensors."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            api_key = user_input.get("api_key", "").strip()
+            if not api_key:
+                errors["api_key"] = "api_key_required"
+            else:
+                self.api_key = api_key
+                return await self.async_step_push_test()
+
+        return self.async_show_form(
+            step_id="push_edit_api_key",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("api_key", default=self.api_key): selector.TextSelector(
+                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                    ),
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_push_continue(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Proceed to pull configuration or finish creating the entry."""
         if self.pull_enabled:
             return await self.async_step_pull_config()
         return self._async_create_entry()
@@ -530,7 +794,10 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
         self.station_sensors: list[dict[str, Any]] = []
         self.push_mappings: dict[str, str] = {}
         self.push_sensor_units: dict[str, str] = {}
+        self._prefill_mappings: dict[str, str] = {}
         self.current_sensor_index: int = 0
+        self._last_test_uploaded_count: int = 0
+        self._last_test_error: str = ""
 
     async def _async_get_station_sensors(self, station_id: str) -> list[dict[str, Any]]:
         """Query openSenseMap API to retrieve sensors list."""
@@ -587,6 +854,13 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
                         self.current_sensor_index = 0
                         self.push_mappings = {}
                         self.push_sensor_units = {}
+                        try:
+                            loaded = json.loads(
+                                self.config_entry.options.get("push_mappings_json", "{}")
+                            )
+                            self._prefill_mappings = loaded if isinstance(loaded, dict) else {}
+                        except json.JSONDecodeError:
+                            self._prefill_mappings = {}
                         return await self.async_step_push_config()
                 else:
                     self.new_options["push_mappings_json"] = "{}"
@@ -685,18 +959,9 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
             sensor_type = sensor.get("sensorType", "")
             sensor_unit = sensor.get("unit", "")
 
-            # Look up current mapped entity for default value in selector
-            # The current mappings dict in options is ha_entity_id -> opensensemap_sensor_id
-            try:
-                current_mappings = json.loads(
-                    self.config_entry.options.get("push_mappings_json", "{}")
-                )
-            except json.JSONDecodeError:
-                current_mappings = {}
-
-            # Invert mappings dict to find: opensensemap_sensor_id -> ha_entity_id
-            current_mappings_inverted = {v: k for k, v in current_mappings.items()}
-            default_entity = current_mappings_inverted.get(sensor_id, vol.UNDEFINED)
+            # Invert prefill mappings dict to find: opensensemap_sensor_id -> ha_entity_id
+            prefill_inverted = {v: k for k, v in self._prefill_mappings.items()}
+            default_entity = prefill_inverted.get(sensor_id, vol.UNDEFINED)
 
             return self.async_show_form(
                 step_id="push_config",
@@ -708,13 +973,151 @@ class OpenSenseMapOptionsFlowHandler(OptionsFlow):
                     }
                 ),
                 description_placeholders={
+                    "sensor_index": str(self.current_sensor_index + 1),
+                    "sensor_total": str(len(self.station_sensors)),
                     "sensor_name": sensor_name,
                     "sensor_type": sensor_type or "Unknown type",
                     "sensor_unit": sensor_unit or "No Unit",
                 },
             )
 
-        # Save all options on completion
+        # Offer a live test push before saving if at least one sensor was mapped
+        if self.push_mappings:
+            return await self.async_step_push_test()
+
+        return await self.async_step_push_continue()
+
+    async def async_step_push_test(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show mapped sensor preview and let the user run an optional test push."""
+        station_id = self.config_entry.data[CONF_STATION_ID]
+        _, summary = _build_push_preview(
+            self.hass,
+            self.station_sensors,
+            self.push_mappings,
+            self.push_sensor_units,
+        )
+        return self.async_show_menu(
+            step_id="push_test",
+            menu_options=PUSH_TEST_MENU_INITIAL,
+            description_placeholders={
+                "mapping_summary": summary,
+                "station_url": f"https://opensensemap.org/explore/{station_id}",
+            },
+        )
+
+    async def async_step_push_test_send(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Send a live test push and show the outcome so the user can verify it."""
+        station_id = self.config_entry.data[CONF_STATION_ID]
+        api_key = self.new_options.get("api_key", "")
+        payload, _ = _build_push_preview(
+            self.hass,
+            self.station_sensors,
+            self.push_mappings,
+            self.push_sensor_units,
+        )
+
+        if not payload:
+            self._last_test_error = (
+                f"0/{len(self.push_mappings)} unavailable / unknown"
+            )
+            return await self.async_step_push_test_failed()
+
+        ok, error_detail = await _async_send_test_push(
+            self.hass, station_id, api_key, payload
+        )
+        if ok:
+            self._last_test_uploaded_count = len(payload)
+            return await self.async_step_push_test_ok()
+
+        self._last_test_error = error_detail or "Unknown error"
+        return await self.async_step_push_test_failed()
+
+    async def async_step_push_test_ok(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show successful test push menu so the user can inspect live readings."""
+        station_id = self.config_entry.data[CONF_STATION_ID]
+        _, summary = _build_push_preview(
+            self.hass,
+            self.station_sensors,
+            self.push_mappings,
+            self.push_sensor_units,
+        )
+        return self.async_show_menu(
+            step_id="push_test_ok",
+            menu_options=PUSH_TEST_MENU_OK,
+            description_placeholders={
+                "uploaded_count": str(self._last_test_uploaded_count),
+                "mapping_summary": summary,
+                "station_url": f"https://opensensemap.org/explore/{station_id}",
+            },
+        )
+
+    async def async_step_push_test_failed(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show failed test push menu so the user can fix API key or mappings."""
+        station_id = self.config_entry.data[CONF_STATION_ID]
+        _, summary = _build_push_preview(
+            self.hass,
+            self.station_sensors,
+            self.push_mappings,
+            self.push_sensor_units,
+        )
+        return self.async_show_menu(
+            step_id="push_test_failed",
+            menu_options=PUSH_TEST_MENU_FAILED,
+            description_placeholders={
+                "error_detail": self._last_test_error or "Unknown error",
+                "mapping_summary": summary,
+                "station_url": f"https://opensensemap.org/explore/{station_id}",
+            },
+        )
+
+    async def async_step_push_remap(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Return to sensor mapping with the current choices pre-filled."""
+        self._prefill_mappings = dict(self.push_mappings)
+        self.push_mappings = {}
+        self.push_sensor_units = {}
+        self.current_sensor_index = 0
+        return await self.async_step_push_config()
+
+    async def async_step_push_edit_api_key(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Update the push API key without losing mapped sensors."""
+        errors: dict[str, str] = {}
+        current_key = self.new_options.get("api_key", "")
+        if user_input is not None:
+            api_key = user_input.get("api_key", "").strip()
+            if not api_key:
+                errors["api_key"] = "api_key_required"
+            else:
+                self.new_options["api_key"] = api_key
+                return await self.async_step_push_test()
+
+        return self.async_show_form(
+            step_id="push_edit_api_key",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("api_key", default=current_key): selector.TextSelector(
+                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                    ),
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_push_continue(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Save all options on completion."""
         self.new_options["push_mappings_json"] = json.dumps(self.push_mappings)
         self.new_options["push_sensor_units_json"] = json.dumps(self.push_sensor_units)
         return self.async_create_entry(title="", data=self.new_options)

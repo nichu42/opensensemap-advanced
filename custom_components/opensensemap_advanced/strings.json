@@ -22,9 +22,46 @@
       },
       "push_config": {
         "title": "Map senseBox Sensors",
-        "description": "Map a local Home Assistant entity to the openSenseMap sensor:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nSelect the local entity to upload, or leave blank to skip:",
+        "description": "Sensor {sensor_index} of {sensor_total} — map a local Home Assistant entity to this openSenseMap sensor:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nSelect the local entity to upload, or leave blank to skip:",
         "data": {
           "entity_id": "Local Entity"
+        }
+      },
+      "push_test": {
+        "title": "Test Push Upload",
+        "description": "Review your mapped sensors below. You can send a live test upload now and verify the values on [openSenseMap]({station_url}) before proceeding:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Send test push now",
+          "push_remap": "Re-map sensors",
+          "push_edit_api_key": "Change API key",
+          "push_continue": "Continue without testing"
+        }
+      },
+      "push_test_ok": {
+        "title": "Test Push Succeeded",
+        "description": "Successfully uploaded {uploaded_count} measurement(s) to openSenseMap! Check your station on [openSenseMap]({station_url}) to verify the live readings:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Continue",
+          "push_test_send": "Send test push again",
+          "push_remap": "Re-map sensors",
+          "push_edit_api_key": "Change API key"
+        }
+      },
+      "push_test_failed": {
+        "title": "Test Push Failed",
+        "description": "The test upload to [openSenseMap]({station_url}) failed ({error_detail}). Check your API key or sensor mappings and try again:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Retry test push",
+          "push_edit_api_key": "Change API key",
+          "push_remap": "Re-map sensors",
+          "push_continue": "Continue anyway"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Change Push API Key",
+        "description": "Enter the updated API key from your openSenseMap profile. Your mapped sensors will be kept.",
+        "data": {
+          "api_key": "openSenseMap API Key"
         }
       },
       "pull_config": {
@@ -80,9 +117,46 @@
       },
       "push_config": {
         "title": "Map senseBox Sensors",
-        "description": "Map a local Home Assistant entity to the openSenseMap sensor:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nSelect the local entity to upload, or leave blank to skip:",
+        "description": "Sensor {sensor_index} of {sensor_total} — map a local Home Assistant entity to this openSenseMap sensor:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nSelect the local entity to upload, or leave blank to skip:",
         "data": {
           "entity_id": "Local Entity"
+        }
+      },
+      "push_test": {
+        "title": "Test Push Upload",
+        "description": "Review your mapped sensors below. You can send a live test upload now and verify the values on [openSenseMap]({station_url}) before proceeding:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Send test push now",
+          "push_remap": "Re-map sensors",
+          "push_edit_api_key": "Change API key",
+          "push_continue": "Continue without testing"
+        }
+      },
+      "push_test_ok": {
+        "title": "Test Push Succeeded",
+        "description": "Successfully uploaded {uploaded_count} measurement(s) to openSenseMap! Check your station on [openSenseMap]({station_url}) to verify the live readings:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Continue",
+          "push_test_send": "Send test push again",
+          "push_remap": "Re-map sensors",
+          "push_edit_api_key": "Change API key"
+        }
+      },
+      "push_test_failed": {
+        "title": "Test Push Failed",
+        "description": "The test upload to [openSenseMap]({station_url}) failed ({error_detail}). Check your API key or sensor mappings and try again:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Retry test push",
+          "push_edit_api_key": "Change API key",
+          "push_remap": "Re-map sensors",
+          "push_continue": "Continue anyway"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Change Push API Key",
+        "description": "Enter the updated API key from your openSenseMap profile. Your mapped sensors will be kept.",
+        "data": {
+          "api_key": "openSenseMap API Key"
         }
       }
     },

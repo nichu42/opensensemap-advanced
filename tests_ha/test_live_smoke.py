@@ -26,7 +26,6 @@ Run with:
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import time
 from unittest.mock import patch
@@ -50,36 +49,29 @@ from custom_components.opensensemap_advanced.const import (
 )
 
 
-def _probe_value_for_unit(unit: str, offset: float) -> tuple[float, dict[str, str]]:
-    """Return (value, entity_attributes) matching the sensor's unit and HA device class."""
+def _probe_value_for_unit(unit: str, offset: float) -> tuple[float, str | None, float]:
+    """Return (ha_value, ha_unit, expected_opensensemap_value) safe for the sensor's unit."""
     u = unit.strip().lower()
     if u == "pa":
-        return round(101000.0 + offset * 100.0, 1), {
-            "unit_of_measurement": "Pa",
-            "device_class": "pressure",
-        }
+        # Push in hPa to exercise live hPa -> Pa conversion!
+        hpa = round(1010.0 + offset, 2)
+        return hpa, "hPa", round(hpa * 100.0, 2)
     if u in ("hpa", "mbar"):
-        return round(1010.0 + offset, 2), {
-            "unit_of_measurement": unit.strip(),
-            "device_class": "pressure",
-        }
+        val = round(1010.0 + offset, 2)
+        return val, unit.strip(), val
     if u in ("°c", "c", "celsius"):
-        return round(20.0 + offset, 2), {
-            "unit_of_measurement": "°C",
-            "device_class": "temperature",
-        }
+        val = round(20.0 + offset, 2)
+        return val, "°C", val
     if u == "%":
-        return round(50.0 + offset, 1), {
-            "unit_of_measurement": "%",
-            "device_class": "humidity",
-        }
-    attrs = {"unit_of_measurement": unit.strip()} if unit.strip() else {}
-    return round(10.0 + offset, 2), attrs
+        val = round(50.0 + offset, 1)
+        return val, "%", val
+    val = round(10.0 + offset, 2)
+    return val, unit.strip() or None, val
 
 
 @pytest.mark.live
 async def test_live_setup_push_and_pull_roundtrip(hass: HomeAssistant) -> None:
-    """Run real setup, push, and pull round-trip against api.opensensemap.org."""
+    """Run real setup, test-push, runtime push, and pull round-trip against api.opensensemap.org."""
     box_id = os.environ.get("OPENSENSEMAP_TEST_BOX_ID", "").strip()
     api_key = os.environ.get("OPENSENSEMAP_TEST_API_KEY", "").strip()
     require_live = os.environ.get("OPENSENSEMAP_REQUIRE_LIVE", "").strip() == "1"
@@ -134,25 +126,43 @@ async def test_live_setup_push_and_pull_roundtrip(hass: HomeAssistant) -> None:
             assert result["type"] is FlowResultType.FORM
             assert result["step_id"] == "push_config"
 
+            # Inspect the first sensor on the real test senseBox
+            sensor_total = int(result["description_placeholders"]["sensor_total"])
             first_unit = result["description_placeholders"]["sensor_unit"]
             if first_unit == "No Unit":
                 first_unit = ""
 
-            offset = round(((int(time.time()) % 70) + 1) / 10.0, 2)
-            probe_val, attrs = _probe_value_for_unit(first_unit, offset)
-            hass.states.async_set(
-                "sensor.opensensemap_e2e_probe", str(probe_val - 0.5), attrs
-            )
+            offset_1 = round(((int(time.time()) % 70) + 1) / 10.0, 2)
+            ha_val_1, ha_unit, expected_1 = _probe_value_for_unit(first_unit, offset_1)
+            attrs = {"unit_of_measurement": ha_unit} if ha_unit else {}
+            hass.states.async_set("sensor.opensensemap_e2e_probe", str(ha_val_1), attrs)
 
-            # Map sensor #1 to our probe entity, skip any remaining sensors
+            # Map sensor #1 to our probe entity, skip any additional sensors
             result = await hass.config_entries.flow.async_configure(
                 result["flow_id"], {"entity_id": "sensor.opensensemap_e2e_probe"}
             )
-            while result["step_id"] == "push_config":
+            for _ in range(sensor_total - 1):
+                assert result["step_id"] == "push_config"
                 result = await hass.config_entries.flow.async_configure(
                     result["flow_id"], {}
                 )
 
+            # 2. Run the live Test Push inside the setup flow
+            assert result["type"] is FlowResultType.MENU
+            assert result["step_id"] == "push_test"
+
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"], {"next_step_id": "push_test_send"}
+            )
+            assert result["type"] is FlowResultType.MENU
+            assert result["step_id"] == "push_test_ok", (
+                f"Live test push failed: {result.get('description_placeholders')}"
+            )
+
+            # 3. Complete setup -> Pull Mode fetches the value we just pushed
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"], {"next_step_id": "push_continue"}
+            )
             assert result["type"] is FlowResultType.FORM
             assert result["step_id"] == "pull_config"
 
@@ -172,35 +182,47 @@ async def test_live_setup_push_and_pull_roundtrip(hass: HomeAssistant) -> None:
             entry = result["result"]
             await hass.async_block_till_done()
 
-            sensor_id = json.loads(entry.options["push_mappings_json"])[
-                "sensor.opensensemap_e2e_probe"
-            ]
+            # Verify pulled sensor matches the test-pushed value
+            mappings = entry.options["push_mappings_json"]
+            import json
+
+            sensor_id = json.loads(mappings)["sensor.opensensemap_e2e_probe"]
             ent_reg = er.async_get(hass)
             pulled_eid = ent_reg.async_get_entity_id(
                 "sensor", DOMAIN, f"opensensemap_sensor_{sensor_id}"
             )
             assert pulled_eid is not None
 
-            # 2. Push a fresh value via Push Mode and verify Pull Mode reads it back
-            hass.states.async_set(
-                "sensor.opensensemap_e2e_probe", str(probe_val), attrs
-            )
+            # Allow brief propagation on openSenseMap if needed
+            coordinator = entry.runtime_data.coordinator
+            pulled_val = coordinator.data.sensors[sensor_id].value
+            for _ in range(3):
+                if pulled_val is not None and abs(pulled_val - expected_1) < 0.05:
+                    break
+                await asyncio.sleep(2)
+                await coordinator.async_refresh()
+                pulled_val = coordinator.data.sensors[sensor_id].value
+            assert pulled_val == pytest.approx(expected_1, abs=0.05)
+
+            # 4. Runtime Push -> Pull round-trip with a second distinct value
+            offset_2 = round(offset_1 + 0.5, 2)
+            ha_val_2, _, expected_2 = _probe_value_for_unit(first_unit, offset_2)
+            hass.states.async_set("sensor.opensensemap_e2e_probe", str(ha_val_2), attrs)
             await hass.async_block_till_done()
 
             push_manager = entry.runtime_data.push_manager
             assert push_manager is not None
             await push_manager._async_push_data()
 
-            coordinator = entry.runtime_data.coordinator
             pulled_val = None
             for _ in range(4):
                 await asyncio.sleep(2)
                 await coordinator.async_refresh()
                 pulled_val = coordinator.data.sensors[sensor_id].value
-                if pulled_val is not None and abs(pulled_val - probe_val) < 0.05:
+                if pulled_val is not None and abs(pulled_val - expected_2) < 0.05:
                     break
-            assert pulled_val == pytest.approx(probe_val, abs=0.05)
+            assert pulled_val == pytest.approx(expected_2, abs=0.05)
 
-            # 3. Clean unload
+            # 5. Clean unload
             assert await hass.config_entries.async_unload(entry.entry_id)
             await hass.async_block_till_done()

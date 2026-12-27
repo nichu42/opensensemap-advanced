@@ -17,7 +17,8 @@
 
 Exercises full ConfigFlow setup, OptionsFlow reconfiguration, Pull Mode
 (coordinator, dynamic sensors, AQI, diagnostics, outage retention), and
-Push Mode (state-change batching, throttling, and clean unload).
+Push Mode (initial push, state-change batching, unit conversion, test push,
+error handling, and clean unload).
 """
 
 from __future__ import annotations
@@ -57,7 +58,7 @@ NEARBY_RE = re.compile(r"https://api\.opensensemap\.org/boxes\?near=.*")
 def _sample_station_payload(
     *,
     temp_value: str = "21.5",
-    pressure_value: str = "1013.25",
+    pressure_value: str = "101325",
     pm25_value: str = "12.0",
     pm10_value: str = "24.0",
 ) -> dict[str, Any]:
@@ -118,18 +119,20 @@ def _sample_station_payload(
     }
 
 
-async def test_full_setup_pull_and_push(
+async def test_full_setup_pull_and_push_with_live_test_push(
     hass: HomeAssistant,
     aioclient_mock: AiohttpClientMocker,
 ) -> None:
-    """Exercise full ConfigFlow setup, Pull Mode entities, Push Mode uploads, and unload."""
+    """Exercise full setup (ConfigFlow + test push), Pull Mode, Push Mode, and unload."""
+    # Seed local HA sensors, including atmospheric_pressure (Issue #3) and a
+    # device_class-less template sensor.
     hass.states.async_set(
-        "sensor.station_pressure",
+        "sensor.ws90_pressure",
         "1013.25",
         {"unit_of_measurement": "hPa", "device_class": "atmospheric_pressure"},
     )
     hass.states.async_set(
-        "sensor.station_temp",
+        "sensor.ws90_temp",
         "68.0",
         {"unit_of_measurement": "°F", "device_class": "temperature"},
     )
@@ -141,7 +144,8 @@ async def test_full_setup_pull_and_push(
 
     aioclient_mock.get(NEARBY_RE, json=[])
     aioclient_mock.get(STATION_URL, json=_sample_station_payload())
-    aioclient_mock.post(PUSH_URL, status=201, json={"message": "ok"})
+    # First test push fails with 401 (bad key)
+    aioclient_mock.post(PUSH_URL, status=401, text="Unauthorized")
 
     # 1. Start config flow (paste full opensensemap.org URL, enable Pull + Push)
     result = await hass.config_entries.flow.async_init(
@@ -161,26 +165,86 @@ async def test_full_setup_pull_and_push(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "push_api_key"
 
-    # 2. Enter API key and map atmospheric_pressure, temperature, and device_class-less template
+    # 2. Enter initial (wrong) API key
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {"api_key": "valid-api-key"},
+        {"api_key": "wrong-key"},
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "push_config"
+    assert result["description_placeholders"]["sensor_index"] == "1"
+    assert result["description_placeholders"]["sensor_total"] == "4"
+
+    # 3. Map sensors: atmospheric_pressure, temperature (°F -> °C), template PM2.5, skip PM10
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"entity_id": "sensor.ws90_pressure"}
+    )
+    assert result["step_id"] == "push_config"
+    assert result["description_placeholders"]["sensor_index"] == "2"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"entity_id": "sensor.station_pressure"}
-    )
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"entity_id": "sensor.station_temp"}
+        result["flow_id"], {"entity_id": "sensor.ws90_temp"}
     )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"entity_id": "sensor.custom_pm25_template"}
     )
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {}
+    )
 
-    # 3. Configure pull options and finish entry creation
+    # 4. Land on push_test menu with live preview of converted values
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "push_test"
+    summary = result["description_placeholders"]["mapping_summary"]
+    assert "101325.0 Pa" in summary
+    assert "20.0 °C" in summary
+
+    # 5. Send test push -> fails with HTTP 401
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "push_test_send"}
+    )
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "push_test_failed"
+    assert "HTTP 401" in result["description_placeholders"]["error_detail"]
+
+    # 6. Fix API key without losing mappings
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "push_edit_api_key"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "push_edit_api_key"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"api_key": "valid-api-key"}
+    )
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "push_test"
+
+    # 7. Retry test push -> succeeds with converted payload
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(STATION_URL, json=_sample_station_payload())
+    aioclient_mock.post(PUSH_URL, status=201, json={"message": "ok"})
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "push_test_send"}
+    )
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "push_test_ok"
+    assert result["description_placeholders"]["uploaded_count"] == "3"
+
+    post_calls = [c for c in aioclient_mock.mock_calls if c[0] == "POST"]
+    assert len(post_calls) == 1
+    assert post_calls[0][2] == {
+        "s_pres": 101325.0,
+        "s_temp": 20.0,
+        "s_pm25": 14.5,
+    }
+    assert post_calls[0][3]["Authorization"] == "valid-api-key"
+
+    # 8. Continue to pull_config and finish setup
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "push_continue"}
+    )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "pull_config"
 
@@ -197,13 +261,14 @@ async def test_full_setup_pull_and_push(
     entry = result["result"]
     await hass.async_block_till_done()
 
-    # 4. Verify Pull entities and device registered in real HA
+    # 9. Verify Pull entities and device registered in real HA
     ent_reg = er.async_get(hass)
     dev_reg = dr.async_get(hass)
 
     devices = dr.async_entries_for_config_entry(dev_reg, entry.entry_id)
     assert len(devices) == 1
-    assert devices[0].name == "Münster Test Box"
+    device = devices[0]
+    assert device.name == "Münster Test Box"
 
     pres_eid = ent_reg.async_get_entity_id("sensor", DOMAIN, "opensensemap_sensor_s_pres")
     temp_eid = ent_reg.async_get_entity_id("sensor", DOMAIN, "opensensemap_sensor_s_temp")
@@ -226,22 +291,21 @@ async def test_full_setup_pull_and_push(
     assert hass.states.get(status_eid).state == "active"
     assert int(hass.states.get(aqi_eid).state) > 0
 
-    # 5. Verify initial startup push fires after 5s debounce with unit conversions
+    # 10. Verify initial startup push fires after the 5s debounce window
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=6))
     await hass.async_block_till_done()
 
     post_calls = [c for c in aioclient_mock.mock_calls if c[0] == "POST"]
-    assert len(post_calls) == 1
-    assert post_calls[0][2] == {
+    assert len(post_calls) == 2
+    assert post_calls[1][2] == {
         "s_pres": 101325.0,
         "s_temp": 20.0,
         "s_pm25": 14.5,
     }
-    assert post_calls[0][3]["Authorization"] == "valid-api-key"
 
-    # 6. Verify subsequent state change batches & converts after push_interval
+    # 11. Verify subsequent state change batches & pushes after push_interval
     hass.states.async_set(
-        "sensor.station_pressure",
+        "sensor.ws90_pressure",
         "1015.0",
         {"unit_of_measurement": "hPa", "device_class": "atmospheric_pressure"},
     )
@@ -251,10 +315,10 @@ async def test_full_setup_pull_and_push(
     await hass.async_block_till_done()
 
     post_calls = [c for c in aioclient_mock.mock_calls if c[0] == "POST"]
-    assert len(post_calls) == 2
-    assert post_calls[1][2] == {"s_pres": 101500.0}
+    assert len(post_calls) == 3
+    assert post_calls[2][2] == {"s_pres": 101500.0}
 
-    # 7. Clean unload
+    # 12. Clean unload
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
 
@@ -264,9 +328,9 @@ async def test_push_only_mode_and_unit_mismatch_warning(
     aioclient_mock: AiohttpClientMocker,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Push-only mode uploads converted + raw incompatible values without creating pull entities."""
+    """Push-only mode uploads converted + raw incompatible values without creating pull sensors."""
     hass.states.async_set(
-        "sensor.station_pressure",
+        "sensor.ws90_pressure",
         "1012.5",
         {"unit_of_measurement": "hPa", "device_class": "atmospheric_pressure"},
     )
@@ -289,7 +353,7 @@ async def test_push_only_mode_and_unit_mismatch_warning(
             CONF_PUSH_INTERVAL: 60,
             "push_mappings_json": json.dumps(
                 {
-                    "sensor.station_pressure": "s_pres",
+                    "sensor.ws90_pressure": "s_pres",
                     "sensor.rain_rate": "s_rain",
                 }
             ),
@@ -305,9 +369,11 @@ async def test_push_only_mode_and_unit_mismatch_warning(
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=6))
         await hass.async_block_till_done()
 
+    # No pull entities should be created
     ent_reg = er.async_get(hass)
     assert er.async_entries_for_config_entry(ent_reg, entry.entry_id) == []
 
+    # Converted pressure + raw incompatible rain rate uploaded
     post_calls = [c for c in aioclient_mock.mock_calls if c[0] == "POST"]
     assert len(post_calls) == 1
     assert post_calls[0][2] == {"s_pres": 101250.0, "s_rain": 3.2}
@@ -363,19 +429,20 @@ async def test_pull_outage_retains_state_and_recovers(
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_options_flow_preserves_mappings_on_error(
+async def test_options_flow_preserves_mappings_on_error_and_supports_test_push(
     hass: HomeAssistant,
     aioclient_mock: AiohttpClientMocker,
 ) -> None:
-    """OptionsFlow aborts cleanly on API error without wiping saved mappings."""
+    """OptionsFlow aborts cleanly on API error and supports remap + test push on success."""
     hass.states.async_set(
-        "sensor.station_pressure",
+        "sensor.ws90_pressure",
         "1010.0",
-        {"unit_of_measurement": "hPa", "device_class": "pressure"},
+        {"unit_of_measurement": "hPa", "device_class": "atmospheric_pressure"},
     )
     aioclient_mock.get(STATION_URL, json=_sample_station_payload())
+    aioclient_mock.post(PUSH_URL, status=201, json={"message": "ok"})
 
-    initial_mappings = {"sensor.station_pressure": "s_pres"}
+    initial_mappings = {"sensor.ws90_pressure": "s_pres"}
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="Options Test Box",
@@ -390,6 +457,7 @@ async def test_options_flow_preserves_mappings_on_error(
             CONF_RETAIN_STATE: False,
             CONF_AQI_ENABLED: False,
             "push_mappings_json": json.dumps(initial_mappings),
+            "push_sensor_units_json": json.dumps({"s_pres": "Pa"}),
         },
     )
     entry.add_to_hass(hass)
@@ -420,9 +488,10 @@ async def test_options_flow_preserves_mappings_on_error(
     assert result["errors"] == {"base": "cannot_connect"}
     assert json.loads(entry.options["push_mappings_json"]) == initial_mappings
 
-    # Retry submit -> succeeds and saves updated options
+    # Retry submit -> succeeds and walks through push_config -> push_test -> test push -> save
     aioclient_mock.clear_requests()
     aioclient_mock.get(STATION_URL, json=_sample_station_payload())
+    aioclient_mock.post(PUSH_URL, status=201, json={"message": "ok"})
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {
@@ -437,15 +506,28 @@ async def test_options_flow_preserves_mappings_on_error(
         },
     )
     assert result["step_id"] == "push_config"
+    # Map s_pres, skip remaining 3 sensors
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"entity_id": "sensor.station_pressure"}
+        result["flow_id"], {"entity_id": "sensor.ws90_pressure"}
     )
     result = await hass.config_entries.options.async_configure(result["flow_id"], {})
     result = await hass.config_entries.options.async_configure(result["flow_id"], {})
     result = await hass.config_entries.options.async_configure(result["flow_id"], {})
 
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "push_test"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "push_test_send"}
+    )
+    assert result["step_id"] == "push_test_ok"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "push_continue"}
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
 
     assert entry.options[CONF_SCAN_INTERVAL] == 90
+    assert json.loads(entry.options["push_sensor_units_json"]) == {"s_pres": "Pa"}
     assert await hass.config_entries.async_unload(entry.entry_id)

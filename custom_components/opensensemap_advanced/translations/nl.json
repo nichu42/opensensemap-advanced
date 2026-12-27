@@ -22,9 +22,46 @@
       },
       "push_config": {
         "title": "senseBox-sensoren koppelen",
-        "description": "Koppel een lokale Home Assistant-entiteit aan de openSenseMap-sensor:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nSelecteer de lokale entiteit om te exporteren, of laat leeg om over te slaan:",
+        "description": "Sensor {sensor_index} van {sensor_total} — koppel een lokale Home Assistant-entiteit aan deze openSenseMap-sensor:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nSelecteer de lokale entiteit om te exporteren, of laat leeg om over te slaan:",
         "data": {
           "entity_id": "Lokale entiteit"
+        }
+      },
+      "push_test": {
+        "title": "Test-upload uitvoeren",
+        "description": "Controleer je gekoppelde sensoren hieronder. Je kunt nu een live test-upload sturen en de waarden op [openSenseMap]({station_url}) controleren voordat je doorgaat:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Nu test-upload versturen",
+          "push_remap": "Sensoren opnieuw koppelen",
+          "push_edit_api_key": "API-sleutel wijzigen",
+          "push_continue": "Doorgaan zonder test"
+        }
+      },
+      "push_test_ok": {
+        "title": "Test-upload geslaagd",
+        "description": "{uploaded_count} meting(en) succesvol geüpload naar openSenseMap! Controleer je station op [openSenseMap]({station_url}) om de live waarden te bekijken:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Doorgaan",
+          "push_test_send": "Test-upload opnieuw versturen",
+          "push_remap": "Sensoren opnieuw koppelen",
+          "push_edit_api_key": "API-sleutel wijzigen"
+        }
+      },
+      "push_test_failed": {
+        "title": "Test-upload mislukt",
+        "description": "De test-upload naar [openSenseMap]({station_url}) is mislukt ({error_detail}). Controleer je API-sleutel of sensorkoppelingen en probeer het opnieuw:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Test-upload opnieuw proberen",
+          "push_edit_api_key": "API-sleutel wijzigen",
+          "push_remap": "Sensoren opnieuw koppelen",
+          "push_continue": "Toch doorgaan"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Push API-sleutel wijzigen",
+        "description": "Voer de bijgewerkte API-sleutel uit je openSenseMap-profiel in. Je gekoppelde sensoren blijven behouden.",
+        "data": {
+          "api_key": "openSenseMap API-sleutel"
         }
       },
       "pull_config": {
@@ -80,9 +117,46 @@
       },
       "push_config": {
         "title": "senseBox-sensoren koppelen",
-        "description": "Koppel een lokale Home Assistant-entiteit aan de openSenseMap-sensor:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nSelecteer de lokale entiteit om te exporteren, of laat leeg om over te slaan:",
+        "description": "Sensor {sensor_index} van {sensor_total} — koppel een lokale Home Assistant-entiteit aan deze openSenseMap-sensor:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nSelecteer de lokale entiteit om te exporteren, of laat leeg om over te slaan:",
         "data": {
           "entity_id": "Lokale entiteit"
+        }
+      },
+      "push_test": {
+        "title": "Test-upload uitvoeren",
+        "description": "Controleer je gekoppelde sensoren hieronder. Je kunt nu een live test-upload sturen en de waarden op [openSenseMap]({station_url}) controleren voordat je doorgaat:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Nu test-upload versturen",
+          "push_remap": "Sensoren opnieuw koppelen",
+          "push_edit_api_key": "API-sleutel wijzigen",
+          "push_continue": "Doorgaan zonder test"
+        }
+      },
+      "push_test_ok": {
+        "title": "Test-upload geslaagd",
+        "description": "{uploaded_count} meting(en) succesvol geüpload naar openSenseMap! Controleer je station op [openSenseMap]({station_url}) om de live waarden te bekijken:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Doorgaan",
+          "push_test_send": "Test-upload opnieuw versturen",
+          "push_remap": "Sensoren opnieuw koppelen",
+          "push_edit_api_key": "API-sleutel wijzigen"
+        }
+      },
+      "push_test_failed": {
+        "title": "Test-upload mislukt",
+        "description": "De test-upload naar [openSenseMap]({station_url}) is mislukt ({error_detail}). Controleer je API-sleutel of sensorkoppelingen en probeer het opnieuw:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Test-upload opnieuw proberen",
+          "push_edit_api_key": "API-sleutel wijzigen",
+          "push_remap": "Sensoren opnieuw koppelen",
+          "push_continue": "Toch doorgaan"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Push API-sleutel wijzigen",
+        "description": "Voer de bijgewerkte API-sleutel uit je openSenseMap-profiel in. Je gekoppelde sensoren blijven behouden.",
+        "data": {
+          "api_key": "openSenseMap API-sleutel"
         }
       }
     },

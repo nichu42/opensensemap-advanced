@@ -22,9 +22,46 @@
       },
       "push_config": {
         "title": "senseBox érzékelők társítása",
-        "description": "Társíts egy helyi Home Assistant entitást az openSenseMap érzékelőhöz:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nVálaszd ki az exportálni kívánt helyi entitást, vagy hagyd üresen a kihagyáshoz:",
+        "description": "Érzékelő {sensor_index} / {sensor_total} — társíts egy helyi Home Assistant entitást ehhez az openSenseMap érzékelőhöz:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nVálaszd ki az exportálni kívánt helyi entitást, vagy hagyd üresen a kihagyáshoz:",
         "data": {
           "entity_id": "Helyi entitás"
+        }
+      },
+      "push_test": {
+        "title": "Teszt feltöltés",
+        "description": "Ellenőrizd alább a társított érzékelőket. Most küldhetsz egy élő teszt feltöltést, és megtekintheted az értékeket az [openSenseMap]({station_url}) oldalon a folytatás előtt:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Teszt feltöltés küldése most",
+          "push_remap": "Érzékelők újratársítása",
+          "push_edit_api_key": "API kulcs módosítása",
+          "push_continue": "Folytatás teszt nélkül"
+        }
+      },
+      "push_test_ok": {
+        "title": "Sikeres teszt feltöltés",
+        "description": "{uploaded_count} mérés sikeresen feltöltve az openSenseMap-re! Nézd meg az állomásod az [openSenseMap]({station_url}) oldalon az élő adatok ellenőrzéséhez:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Folytatás",
+          "push_test_send": "Teszt feltöltés küldése újra",
+          "push_remap": "Érzékelők újratársítása",
+          "push_edit_api_key": "API kulcs módosítása"
+        }
+      },
+      "push_test_failed": {
+        "title": "Sikertelen teszt feltöltés",
+        "description": "A teszt feltöltés az [openSenseMap]({station_url}) oldalra sikertelen volt ({error_detail}). Ellenőrizd az API kulcsot vagy az érzékelő-társításokat, majd próbáld újra:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Teszt feltöltés újrapróbálása",
+          "push_edit_api_key": "API kulcs módosítása",
+          "push_remap": "Érzékelők újratársítása",
+          "push_continue": "Folytatás ennek ellenére"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Push API kulcs módosítása",
+        "description": "Add meg a frissített API kulcsot az openSenseMap profilodból. A társított érzékelők megmaradnak.",
+        "data": {
+          "api_key": "openSenseMap API kulcs"
         }
       },
       "pull_config": {
@@ -80,9 +117,46 @@
       },
       "push_config": {
         "title": "senseBox érzékelők társítása",
-        "description": "Társíts egy helyi Home Assistant entitást az openSenseMap érzékelőhöz:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nVálaszd ki az exportálni kívánt helyi entitást, vagy hagyd üresen a kihagyáshoz:",
+        "description": "Érzékelő {sensor_index} / {sensor_total} — társíts egy helyi Home Assistant entitást ehhez az openSenseMap érzékelőhöz:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nVálaszd ki az exportálni kívánt helyi entitást, vagy hagyd üresen a kihagyáshoz:",
         "data": {
           "entity_id": "Helyi entitás"
+        }
+      },
+      "push_test": {
+        "title": "Teszt feltöltés",
+        "description": "Ellenőrizd alább a társított érzékelőket. Most küldhetsz egy élő teszt feltöltést, és megtekintheted az értékeket az [openSenseMap]({station_url}) oldalon a folytatás előtt:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Teszt feltöltés küldése most",
+          "push_remap": "Érzékelők újratársítása",
+          "push_edit_api_key": "API kulcs módosítása",
+          "push_continue": "Folytatás teszt nélkül"
+        }
+      },
+      "push_test_ok": {
+        "title": "Sikeres teszt feltöltés",
+        "description": "{uploaded_count} mérés sikeresen feltöltve az openSenseMap-re! Nézd meg az állomásod az [openSenseMap]({station_url}) oldalon az élő adatok ellenőrzéséhez:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Folytatás",
+          "push_test_send": "Teszt feltöltés küldése újra",
+          "push_remap": "Érzékelők újratársítása",
+          "push_edit_api_key": "API kulcs módosítása"
+        }
+      },
+      "push_test_failed": {
+        "title": "Sikertelen teszt feltöltés",
+        "description": "A teszt feltöltés az [openSenseMap]({station_url}) oldalra sikertelen volt ({error_detail}). Ellenőrizd az API kulcsot vagy az érzékelő-társításokat, majd próbáld újra:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Teszt feltöltés újrapróbálása",
+          "push_edit_api_key": "API kulcs módosítása",
+          "push_remap": "Érzékelők újratársítása",
+          "push_continue": "Folytatás ennek ellenére"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Push API kulcs módosítása",
+        "description": "Add meg a frissített API kulcsot az openSenseMap profilodból. A társított érzékelők megmaradnak.",
+        "data": {
+          "api_key": "openSenseMap API kulcs"
         }
       }
     },
