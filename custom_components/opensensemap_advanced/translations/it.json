@@ -22,9 +22,46 @@
       },
       "push_config": {
         "title": "Associa sensori della senseBox",
-        "description": "Associa un'entità Home Assistant locale al sensore openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nSeleziona l'entità locale da esportare, o lascia vuoto per saltare:",
+        "description": "Sensore {sensor_index} di {sensor_total} — associa un'entità Home Assistant locale a questo sensore openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nSeleziona l'entità locale da esportare, o lascia vuoto per saltare:",
         "data": {
           "entity_id": "Entità locale"
+        }
+      },
+      "push_test": {
+        "title": "Test invio Push",
+        "description": "Controlla i sensori associati qui sotto. Puoi inviare subito un test dal vivo e verificare i valori su [openSenseMap]({station_url}) prima di continuare:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Invia test adesso",
+          "push_remap": "Riassocia i sensori",
+          "push_edit_api_key": "Modifica chiave API",
+          "push_continue": "Continua senza test"
+        }
+      },
+      "push_test_ok": {
+        "title": "Test invio riuscito",
+        "description": "Caricate con successo {uploaded_count} misurazione/i su openSenseMap! Controlla la tua stazione su [openSenseMap]({station_url}) per verificare i dati in tempo reale:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Continua",
+          "push_test_send": "Invia nuovamente il test",
+          "push_remap": "Riassocia i sensori",
+          "push_edit_api_key": "Modifica chiave API"
+        }
+      },
+      "push_test_failed": {
+        "title": "Test invio non riuscito",
+        "description": "Il test di caricamento su [openSenseMap]({station_url}) non è riuscito ({error_detail}). Controlla la chiave API o le associazioni dei sensori e riprova:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Riprova invio di test",
+          "push_edit_api_key": "Modifica chiave API",
+          "push_remap": "Riassocia i sensori",
+          "push_continue": "Continua comunque"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Modifica chiave API di Push",
+        "description": "Inserisci la chiave API aggiornata dal tuo profilo openSenseMap. Le associazioni dei sensori verranno mantenute.",
+        "data": {
+          "api_key": "Chiave API openSenseMap"
         }
       },
       "pull_config": {
@@ -80,9 +117,46 @@
       },
       "push_config": {
         "title": "Associa sensori della senseBox",
-        "description": "Associa un'entità Home Assistant locale al sensore openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nSeleziona l'entità locale da esportare, o lascia vuoto per saltare:",
+        "description": "Sensore {sensor_index} di {sensor_total} — associa un'entità Home Assistant locale a questo sensore openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nSeleziona l'entità locale da esportare, o lascia vuoto per saltare:",
         "data": {
           "entity_id": "Entità locale"
+        }
+      },
+      "push_test": {
+        "title": "Test invio Push",
+        "description": "Controlla i sensori associati qui sotto. Puoi inviare subito un test dal vivo e verificare i valori su [openSenseMap]({station_url}) prima di continuare:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Invia test adesso",
+          "push_remap": "Riassocia i sensori",
+          "push_edit_api_key": "Modifica chiave API",
+          "push_continue": "Continua senza test"
+        }
+      },
+      "push_test_ok": {
+        "title": "Test invio riuscito",
+        "description": "Caricate con successo {uploaded_count} misurazione/i su openSenseMap! Controlla la tua stazione su [openSenseMap]({station_url}) per verificare i dati in tempo reale:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Continua",
+          "push_test_send": "Invia nuovamente il test",
+          "push_remap": "Riassocia i sensori",
+          "push_edit_api_key": "Modifica chiave API"
+        }
+      },
+      "push_test_failed": {
+        "title": "Test invio non riuscito",
+        "description": "Il test di caricamento su [openSenseMap]({station_url}) non è riuscito ({error_detail}). Controlla la chiave API o le associazioni dei sensori e riprova:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Riprova invio di test",
+          "push_edit_api_key": "Modifica chiave API",
+          "push_remap": "Riassocia i sensori",
+          "push_continue": "Continua comunque"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Modifica chiave API di Push",
+        "description": "Inserisci la chiave API aggiornata dal tuo profilo openSenseMap. Le associazioni dei sensori verranno mantenute.",
+        "data": {
+          "api_key": "Chiave API openSenseMap"
         }
       }
     },

@@ -22,9 +22,46 @@
       },
       "push_config": {
         "title": "Přiřadit senzory senseBox",
-        "description": "Přiřaď lokální entitu Home Assistant k senzoru openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nVyber lokální entitu k exportu, nebo nech prázdné pro přeskočení:",
+        "description": "Senzor {sensor_index} z {sensor_total} — přiřaď lokální entitu Home Assistant k tomuto senzoru openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nVyber lokální entitu k exportu, nebo nech prázdné pro přeskočení:",
         "data": {
           "entity_id": "Lokální entita"
+        }
+      },
+      "push_test": {
+        "title": "Testovací odeslání",
+        "description": "Zkontroluj přiřazené senzory níže. Můžeš nyní odeslat testovací dávku a ověřit hodnoty živě na [openSenseMap]({station_url}), než budeš pokračovat:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Odeslat testovací dávku nyní",
+          "push_remap": "Znovu přiřadit senzory",
+          "push_edit_api_key": "Změnit API klíč",
+          "push_continue": "Pokračovat bez testu"
+        }
+      },
+      "push_test_ok": {
+        "title": "Testovací odeslání proběhlo úspěšně",
+        "description": "Úspěšně odesláno {uploaded_count} měření na openSenseMap! Zkontroluj svou stanici na [openSenseMap]({station_url}) a ověř živé hodnoty:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Pokračovat",
+          "push_test_send": "Znovu odeslat testovací dávku",
+          "push_remap": "Znovu přiřadit senzory",
+          "push_edit_api_key": "Změnit API klíč"
+        }
+      },
+      "push_test_failed": {
+        "title": "Testovací odeslání selhalo",
+        "description": "Testovací odeslání na [openSenseMap]({station_url}) selhalo ({error_detail}). Zkontroluj svůj API klíč nebo přiřazení senzorů a zkus to znovu:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Zkusit testovací odeslání znovu",
+          "push_edit_api_key": "Změnit API klíč",
+          "push_remap": "Znovu přiřadit senzory",
+          "push_continue": "Přesto pokračovat"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Změnit API klíč pro Push",
+        "description": "Zadej aktualizovaný API klíč ze svého profilu openSenseMap. Přiřazené senzory zůstanou zachovány.",
+        "data": {
+          "api_key": "API klíč openSenseMap"
         }
       },
       "pull_config": {
@@ -80,9 +117,46 @@
       },
       "push_config": {
         "title": "Přiřadit senzory senseBox",
-        "description": "Přiřaď lokální entitu Home Assistant k senzoru openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nVyber lokální entitu k exportu, nebo nech prázdné pro přeskočení:",
+        "description": "Senzor {sensor_index} z {sensor_total} — přiřaď lokální entitu Home Assistant k tomuto senzoru openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nVyber lokální entitu k exportu, nebo nech prázdné pro přeskočení:",
         "data": {
           "entity_id": "Lokální entita"
+        }
+      },
+      "push_test": {
+        "title": "Testovací odeslání",
+        "description": "Zkontroluj přiřazené senzory níže. Můžeš nyní odeslat testovací dávku a ověřit hodnoty živě na [openSenseMap]({station_url}), než budeš pokračovat:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Odeslat testovací dávku nyní",
+          "push_remap": "Znovu přiřadit senzory",
+          "push_edit_api_key": "Změnit API klíč",
+          "push_continue": "Pokračovat bez testu"
+        }
+      },
+      "push_test_ok": {
+        "title": "Testovací odeslání proběhlo úspěšně",
+        "description": "Úspěšně odesláno {uploaded_count} měření na openSenseMap! Zkontroluj svou stanici na [openSenseMap]({station_url}) a ověř živé hodnoty:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Pokračovat",
+          "push_test_send": "Znovu odeslat testovací dávku",
+          "push_remap": "Znovu přiřadit senzory",
+          "push_edit_api_key": "Změnit API klíč"
+        }
+      },
+      "push_test_failed": {
+        "title": "Testovací odeslání selhalo",
+        "description": "Testovací odeslání na [openSenseMap]({station_url}) selhalo ({error_detail}). Zkontroluj svůj API klíč nebo přiřazení senzorů a zkus to znovu:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Zkusit testovací odeslání znovu",
+          "push_edit_api_key": "Změnit API klíč",
+          "push_remap": "Znovu přiřadit senzory",
+          "push_continue": "Přesto pokračovat"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Změnit API klíč pro Push",
+        "description": "Zadej aktualizovaný API klíč ze svého profilu openSenseMap. Přiřazené senzory zůstanou zachovány.",
+        "data": {
+          "api_key": "API klíč openSenseMap"
         }
       }
     },

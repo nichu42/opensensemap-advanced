@@ -22,9 +22,46 @@
       },
       "push_config": {
         "title": "Свързване на сензори от senseBox",
-        "description": "Свържи локален сензор от Home Assistant със сензора на openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nИзбери локалния сензор за експортиране или остави празно за пропускане:",
+        "description": "Сензор {sensor_index} от {sensor_total} — свържи локален сензор от Home Assistant с този сензор на openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nИзбери локалния сензор за експортиране или остави празно за пропускане:",
         "data": {
           "entity_id": "Локален сензор"
+        }
+      },
+      "push_test": {
+        "title": "Тестово качване",
+        "description": "Прегледай свързаните сензори по-долу. Можеш да изпратиш тестово качване сега и да провериш стойностите в [openSenseMap]({station_url}), преди да продължиш:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Изпрати тестово качване сега",
+          "push_remap": "Свържи сензорите отново",
+          "push_edit_api_key": "Промени API ключа",
+          "push_continue": "Продължи без тест"
+        }
+      },
+      "push_test_ok": {
+        "title": "Тестовото качване е успешно",
+        "description": "Успешно качени {uploaded_count} измервания към openSenseMap! Провери станцията си в [openSenseMap]({station_url}), за да потвърдиш данните на живо:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Продължи",
+          "push_test_send": "Изпрати тестово качване отново",
+          "push_remap": "Свържи сензорите отново",
+          "push_edit_api_key": "Промени API ключа"
+        }
+      },
+      "push_test_failed": {
+        "title": "Тестовото качване е неуспешно",
+        "description": "Тестовото качване към [openSenseMap]({station_url}) се провали ({error_detail}). Провери API ключа или свързаните сензори и опитай отново:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Опитай отново тестово качване",
+          "push_edit_api_key": "Промени API ключа",
+          "push_remap": "Свържи сензорите отново",
+          "push_continue": "Продължи въпреки това"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Промяна на API ключа за Push",
+        "description": "Въведи обновения API ключ от профила си в openSenseMap. Свързаните сензори ще бъдат запазени.",
+        "data": {
+          "api_key": "API ключ за openSenseMap"
         }
       },
       "pull_config": {
@@ -80,9 +117,46 @@
       },
       "push_config": {
         "title": "Свързване на сензори от senseBox",
-        "description": "Свържи локален сензор от Home Assistant със сензора на openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nИзбери локалния сензор за експортиране или остави празно за пропускане:",
+        "description": "Сензор {sensor_index} от {sensor_total} — свържи локален сензор от Home Assistant с този сензор на openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nИзбери локалния сензор за експортиране или остави празно за пропускане:",
         "data": {
           "entity_id": "Локален сензор"
+        }
+      },
+      "push_test": {
+        "title": "Тестово качване",
+        "description": "Прегледай свързаните сензори по-долу. Можеш да изпратиш тестово качване сега и да провериш стойностите в [openSenseMap]({station_url}), преди да продължиш:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Изпрати тестово качване сега",
+          "push_remap": "Свържи сензорите отново",
+          "push_edit_api_key": "Промени API ключа",
+          "push_continue": "Продължи без тест"
+        }
+      },
+      "push_test_ok": {
+        "title": "Тестовото качване е успешно",
+        "description": "Успешно качени {uploaded_count} измервания към openSenseMap! Провери станцията си в [openSenseMap]({station_url}), за да потвърдиш данните на живо:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Продължи",
+          "push_test_send": "Изпрати тестово качване отново",
+          "push_remap": "Свържи сензорите отново",
+          "push_edit_api_key": "Промени API ключа"
+        }
+      },
+      "push_test_failed": {
+        "title": "Тестовото качване е неуспешно",
+        "description": "Тестовото качване към [openSenseMap]({station_url}) се провали ({error_detail}). Провери API ключа или свързаните сензори и опитай отново:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Опитай отново тестово качване",
+          "push_edit_api_key": "Промени API ключа",
+          "push_remap": "Свържи сензорите отново",
+          "push_continue": "Продължи въпреки това"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Промяна на API ключа за Push",
+        "description": "Въведи обновения API ключ от профила си в openSenseMap. Свързаните сензори ще бъдат запазени.",
+        "data": {
+          "api_key": "API ключ за openSenseMap"
         }
       }
     },

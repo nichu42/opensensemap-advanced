@@ -23,6 +23,7 @@ import importlib.util
 import json
 import math
 from pathlib import Path
+import re
 import sys
 import types
 import unittest
@@ -172,8 +173,22 @@ def _install_ha_stubs() -> None:
         def __init__(self, config):
             self.config = config
 
+    class TextSelectorType:
+        PASSWORD = "password"
+
+    class TextSelectorConfig(dict):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+
+    class TextSelector:
+        def __init__(self, config):
+            self.config = config
+
     sel.EntitySelectorConfig = EntitySelectorConfig  # type: ignore[attr-defined]
     sel.EntitySelector = EntitySelector  # type: ignore[attr-defined]
+    sel.TextSelectorType = TextSelectorType  # type: ignore[attr-defined]
+    sel.TextSelectorConfig = TextSelectorConfig  # type: ignore[attr-defined]
+    sel.TextSelector = TextSelector  # type: ignore[attr-defined]
     helpers.selector = sel  # type: ignore[attr-defined]
     _pkg("homeassistant.helpers.aiohttp_client").async_get_clientsession = lambda _h: None  # type: ignore[attr-defined]
     _pkg("homeassistant.helpers.entity_platform").AddConfigEntryEntitiesCallback = object  # type: ignore[attr-defined]
@@ -209,8 +224,12 @@ from custom_components.opensensemap_advanced import (  # noqa: E402
     units,
 )
 from custom_components.opensensemap_advanced.config_flow import (  # noqa: E402
+    PUSH_TEST_MENU_FAILED,
+    PUSH_TEST_MENU_INITIAL,
+    PUSH_TEST_MENU_OK,
     OpenSenseMapConfigFlow,
     OpenSenseMapOptionsFlowHandler,
+    _build_push_preview,
     _extract_station_id,
     _format_nearby_options,
     _haversine_km,
@@ -476,46 +495,55 @@ class TestManifestAndTranslations(unittest.TestCase):
 
         base = json.loads((COMPONENT / "strings.json").read_text(encoding="utf-8"))
         base_keys = leaf_keys(base)
+        placeholder_re = re.compile(r"\{[a-zA-Z0-9_]+\}")
+
+        def leaf_placeholders(obj: dict, prefix: str = "") -> dict[str, set[str]]:
+            out: dict[str, set[str]] = {}
+            for k, v in obj.items():
+                path = f"{prefix}.{k}" if prefix else k
+                if isinstance(v, dict):
+                    out.update(leaf_placeholders(v, path))
+                elif isinstance(v, str):
+                    out[path] = set(placeholder_re.findall(v))
+            return out
+
+        self.assertEqual(
+            set(base["config"]["step"]["push_test"]["menu_options"]),
+            set(PUSH_TEST_MENU_INITIAL),
+        )
+        self.assertEqual(
+            set(base["config"]["step"]["push_test_ok"]["menu_options"]),
+            set(PUSH_TEST_MENU_OK),
+        )
+        self.assertEqual(
+            set(base["config"]["step"]["push_test_failed"]["menu_options"]),
+            set(PUSH_TEST_MENU_FAILED),
+        )
+        self.assertEqual(
+            set(base["options"]["step"]["push_test"]["menu_options"]),
+            set(PUSH_TEST_MENU_INITIAL),
+        )
+        self.assertEqual(
+            set(base["options"]["step"]["push_test_ok"]["menu_options"]),
+            set(PUSH_TEST_MENU_OK),
+        )
+        self.assertEqual(
+            set(base["options"]["step"]["push_test_failed"]["menu_options"]),
+            set(PUSH_TEST_MENU_FAILED),
+        )
+
+        base_placeholders = leaf_placeholders(base)
         for trans_path in sorted(glob.glob(str(COMPONENT / "translations" / "*.json"))):
             raw = Path(trans_path).read_text(encoding="utf-8")
             self.assertNotIn("http://", raw, f"Hardcoded URL in {trans_path}")
             self.assertNotIn("https://", raw, f"Hardcoded URL in {trans_path}")
             trans = json.loads(raw)
             self.assertEqual(leaf_keys(trans), base_keys, f"Key mismatch in {trans_path}")
-
-
-class TestPushEntitySelector(unittest.TestCase):
-    """Tests for push entity selector (allows all sensor entities without device_class filter)."""
-
-    def test_push_entity_selector_allows_all_sensors(self) -> None:
-        sel = _push_entity_selector()
-        self.assertEqual(sel.config, {"domain": "sensor"})
-        self.assertNotIn("device_class", sel.config)
-
-    def test_config_and_options_flow_do_not_filter_by_device_class(self) -> None:
-        flow = OpenSenseMapConfigFlow()
-        flow.station_id = "5cd9440aff898b001a3ba6c0"
-        flow.station_name = "Test Box"
-        flow.pull_enabled = False
-        flow.push_enabled = True
-        flow.api_key = "secret"
-        flow.station_sensors = [
-            {"_id": "s_pres", "title": "Luftdruck", "sensorType": "WS90", "unit": "hPa"},
-        ]
-        shown: list[dict] = []
-        flow.async_show_form = lambda **kw: (shown.append(kw), kw)[1]  # type: ignore[method-assign]
-        asyncio.run(flow.async_step_push_config())
-        self.assertEqual(next(iter(shown[0]["data_schema"].values())).config, {"domain": "sensor"})
-
-        opt_flow = OpenSenseMapOptionsFlowHandler()
-        opt_flow.config_entry = types.SimpleNamespace(options={})  # type: ignore[assignment]
-        opt_flow.station_sensors = flow.station_sensors
-        opt_shown: list[dict] = []
-        opt_flow.async_show_form = lambda **kw: (opt_shown.append(kw), kw)[1]  # type: ignore[method-assign]
-        asyncio.run(opt_flow.async_step_push_config())
-        self.assertEqual(
-            next(iter(opt_shown[0]["data_schema"].values())).config, {"domain": "sensor"}
-        )
+            self.assertEqual(
+                leaf_placeholders(trans),
+                base_placeholders,
+                f"Placeholder mismatch in {trans_path}",
+            )
 
 
 class TestPushUnitConversion(unittest.TestCase):
@@ -591,6 +619,235 @@ class TestPushUnitConversion(unittest.TestCase):
         self.assertEqual(rate_vs_total.value, 2.5)
 
 
+class TestPushSelectorAndWizard(unittest.TestCase):
+    """Tests for push entity selector (no device_class filter) and wizard progress."""
+
+    def test_push_entity_selector_allows_all_sensors(self) -> None:
+        sel = _push_entity_selector()
+        self.assertEqual(sel.config, {"domain": "sensor"})
+        self.assertNotIn("device_class", sel.config)
+
+    def test_config_flow_push_wizard_progress_and_units(self) -> None:
+        flow = OpenSenseMapConfigFlow()
+        flow.hass = types.SimpleNamespace(
+            states=types.SimpleNamespace(
+                get=lambda eid: {
+                    "sensor.ws90_pressure": types.SimpleNamespace(
+                        state="1013.25",
+                        attributes=types.MappingProxyType({"unit_of_measurement": "hPa"}),
+                    ),
+                    "sensor.ws90_temp": types.SimpleNamespace(
+                        state="21.5",
+                        attributes=types.MappingProxyType({"unit_of_measurement": "°C"}),
+                    ),
+                }.get(eid)
+            )
+        )  # type: ignore[assignment]
+        flow.station_id = "5cd9440aff898b001a3ba6c0"
+        flow.station_name = "Test Box"
+        flow.pull_enabled = False
+        flow.push_enabled = True
+        flow.api_key = "secret"
+        flow.station_sensors = [
+            {"_id": "s_pres", "title": "Luftdruck", "sensorType": "WS90", "unit": "Pa"},
+            {"_id": "s_temp", "title": "Temperatur", "sensorType": "WS90", "unit": "°C"},
+        ]
+
+        shown: list[dict] = []
+        menus: list[dict] = []
+        created: list[dict] = []
+        flow.async_show_form = lambda **kw: (shown.append(kw), kw)[1]  # type: ignore[method-assign]
+        flow.async_show_menu = lambda **kw: (menus.append(kw), kw)[1]  # type: ignore[method-assign]
+        flow.async_create_entry = lambda **kw: (created.append(kw), kw)[1]  # type: ignore[method-assign]
+
+        async def _run() -> None:
+            await flow.async_step_push_config()
+            await flow.async_step_push_config({"entity_id": "sensor.ws90_pressure"})
+            await flow.async_step_push_config({"entity_id": "sensor.ws90_temp"})
+            await flow.async_step_push_continue()
+
+        asyncio.run(_run())
+
+        self.assertEqual(len(shown), 2)
+        self.assertEqual(shown[0]["description_placeholders"]["sensor_index"], "1")
+        self.assertEqual(shown[0]["description_placeholders"]["sensor_total"], "2")
+        self.assertEqual(shown[1]["description_placeholders"]["sensor_index"], "2")
+        self.assertEqual(shown[1]["description_placeholders"]["sensor_total"], "2")
+        for form in shown:
+            selector_obj = next(iter(form["data_schema"].values()))
+            self.assertEqual(selector_obj.config, {"domain": "sensor"})
+
+        self.assertEqual(len(menus), 1)
+        self.assertEqual(menus[0]["step_id"], "push_test")
+        self.assertIn("101325.0 Pa", menus[0]["description_placeholders"]["mapping_summary"])
+
+        self.assertEqual(len(created), 1)
+        opts = created[0]["options"]
+        self.assertEqual(
+            json.loads(opts["push_mappings_json"]),
+            {"sensor.ws90_pressure": "s_pres", "sensor.ws90_temp": "s_temp"},
+        )
+        self.assertEqual(
+            json.loads(opts["push_sensor_units_json"]),
+            {"s_pres": "Pa", "s_temp": "°C"},
+        )
+
+    def test_options_flow_push_wizard_progress_and_units(self) -> None:
+        flow = OpenSenseMapOptionsFlowHandler()
+        flow.hass = types.SimpleNamespace(
+            states=types.SimpleNamespace(get=lambda _eid: None)
+        )  # type: ignore[assignment]
+        flow.config_entry = types.SimpleNamespace(  # type: ignore[assignment]
+            data={"station_id": "5cd9440aff898b001a3ba6c0"},
+            options={"push_mappings_json": json.dumps({"sensor.ws90_pressure": "s_pres"})},
+        )
+        flow.new_options = {"api_key": "secret"}
+        flow.station_sensors = [
+            {"_id": "s_pres", "title": "Air Pressure", "sensorType": "WS90", "unit": "hPa"},
+        ]
+
+        shown: list[dict] = []
+        menus: list[dict] = []
+        created: list[dict] = []
+        flow.async_show_form = lambda **kw: (shown.append(kw), kw)[1]  # type: ignore[method-assign]
+        flow.async_show_menu = lambda **kw: (menus.append(kw), kw)[1]  # type: ignore[method-assign]
+        flow.async_create_entry = lambda **kw: (created.append(kw), kw)[1]  # type: ignore[method-assign]
+
+        async def _run() -> None:
+            await flow.async_step_push_config()
+            await flow.async_step_push_config({"entity_id": "sensor.ws90_pressure"})
+            await flow.async_step_push_continue()
+
+        asyncio.run(_run())
+
+        self.assertEqual(len(shown), 1)
+        self.assertEqual(shown[0]["description_placeholders"]["sensor_index"], "1")
+        self.assertEqual(shown[0]["description_placeholders"]["sensor_total"], "1")
+        selector_obj = next(iter(shown[0]["data_schema"].values()))
+        self.assertEqual(selector_obj.config, {"domain": "sensor"})
+        self.assertEqual(len(menus), 1)
+        self.assertEqual(menus[0]["step_id"], "push_test")
+        self.assertEqual(
+            json.loads(created[0]["data"]["push_sensor_units_json"]),
+            {"s_pres": "hPa"},
+        )
+
+    def test_push_test_send_remap_and_edit_api_key(self) -> None:
+        states_map = {
+            "sensor.ws90_pressure": types.SimpleNamespace(
+                state="1013.25",
+                attributes=types.MappingProxyType({"unit_of_measurement": "hPa"}),
+            ),
+            "sensor.ws90_rain": types.SimpleNamespace(
+                state="2.5",
+                attributes=types.MappingProxyType({"unit_of_measurement": "mm/h"}),
+            ),
+            "sensor.ws90_hum": types.SimpleNamespace(
+                state="unavailable",
+                attributes=types.MappingProxyType({"unit_of_measurement": "%"}),
+            ),
+        }
+        hass = types.SimpleNamespace(
+            states=types.SimpleNamespace(get=lambda eid: states_map.get(eid))
+        )
+        sensors = [
+            {"_id": "s_pres", "title": "Luftdruck", "sensorType": "WS90", "unit": "Pa"},
+            {"_id": "s_rain", "title": "Rain", "sensorType": "WS90", "unit": "mm"},
+            {"_id": "s_hum", "title": "Humidity", "sensorType": "WS90", "unit": "%"},
+        ]
+        mappings = {
+            "sensor.ws90_pressure": "s_pres",
+            "sensor.ws90_rain": "s_rain",
+            "sensor.ws90_hum": "s_hum",
+        }
+        units_map = {"s_pres": "Pa", "s_rain": "mm", "s_hum": "%"}
+
+        payload, summary = _build_push_preview(hass, sensors, mappings, units_map)  # type: ignore[arg-type]
+        self.assertEqual(payload, {"s_pres": 101325.0, "s_rain": 2.5})
+        self.assertIn("1013.25 hPa → **101325.0 Pa**", summary)
+        self.assertIn("⚠️ 2.5 mm/h ≠ mm", summary)
+        self.assertIn("— (unavailable)", summary)
+
+        flow = OpenSenseMapConfigFlow()
+        flow.hass = hass  # type: ignore[assignment]
+        flow.station_id = "5cd9440aff898b001a3ba6c0"
+        flow.station_name = "Test Box"
+        flow.pull_enabled = False
+        flow.push_enabled = True
+        flow.api_key = "wrong-key"
+        flow.station_sensors = sensors
+        flow.push_mappings = dict(mappings)
+        flow.push_sensor_units = dict(units_map)
+
+        forms: list[dict] = []
+        menus: list[dict] = []
+        created: list[dict] = []
+        flow.async_show_form = lambda **kw: (forms.append(kw), kw)[1]  # type: ignore[method-assign]
+        flow.async_show_menu = lambda **kw: (menus.append(kw), kw)[1]  # type: ignore[method-assign]
+        flow.async_create_entry = lambda **kw: (created.append(kw), kw)[1]  # type: ignore[method-assign]
+
+        async def _run() -> None:
+            # Failed test push (HTTP 401)
+            with patch(
+                "custom_components.opensensemap_advanced.config_flow._async_send_test_push",
+                return_value=(False, "HTTP 401 (API key / unauthorized)"),
+            ):
+                await flow.async_step_push_test_send()
+
+            # Edit API key keeps mappings intact and returns to push_test
+            await flow.async_step_push_edit_api_key()
+            await flow.async_step_push_edit_api_key({"api_key": "good-key"})
+
+            # Successful test push
+            with patch(
+                "custom_components.opensensemap_advanced.config_flow._async_send_test_push",
+                return_value=(True, None),
+            ):
+                await flow.async_step_push_test_send()
+
+            # Remap preserves previous selections as prefill
+            await flow.async_step_push_remap()
+
+        asyncio.run(_run())
+
+        self.assertEqual(menus[0]["step_id"], "push_test_failed")
+        self.assertIn("HTTP 401", menus[0]["description_placeholders"]["error_detail"])
+        self.assertEqual(forms[0]["step_id"], "push_edit_api_key")
+        self.assertEqual(flow.api_key, "good-key")
+        self.assertEqual(menus[1]["step_id"], "push_test")
+        self.assertEqual(menus[2]["step_id"], "push_test_ok")
+        self.assertEqual(menus[2]["description_placeholders"]["uploaded_count"], "2")
+        self.assertEqual(menus[2]["menu_options"][0], "push_continue")
+        self.assertEqual(flow._prefill_mappings, mappings)
+        self.assertEqual(forms[1]["step_id"], "push_config")
+
+    def test_zero_mappings_skips_push_test(self) -> None:
+        flow = OpenSenseMapConfigFlow()
+        flow.station_id = "5cd9440aff898b001a3ba6c0"
+        flow.station_name = "Test Box"
+        flow.pull_enabled = False
+        flow.push_enabled = True
+        flow.api_key = "secret"
+        flow.station_sensors = [
+            {"_id": "s_pres", "title": "Luftdruck", "sensorType": "WS90", "unit": "hPa"},
+        ]
+
+        menus: list[dict] = []
+        created: list[dict] = []
+        flow.async_show_form = lambda **kw: kw  # type: ignore[method-assign]
+        flow.async_show_menu = lambda **kw: (menus.append(kw), kw)[1]  # type: ignore[method-assign]
+        flow.async_create_entry = lambda **kw: (created.append(kw), kw)[1]  # type: ignore[method-assign]
+
+        async def _run() -> None:
+            await flow.async_step_push_config()
+            await flow.async_step_push_config({})
+
+        asyncio.run(_run())
+
+        self.assertEqual(menus, [])
+        self.assertEqual(len(created), 1)
+
+
 class TestPushManagerInitialPushAndUnits(unittest.TestCase):
     """Tests for initial push seeding, unit conversion, and one-time mismatch warnings."""
 
@@ -650,6 +907,7 @@ class TestPushManagerInitialPushAndUnits(unittest.TestCase):
             ) as cm,
         ):
             mgr.start()
+            # Triggering the incompatible sensor again should NOT duplicate the warning
             mgr._buffer_state("sensor.bad_unit", states_map["sensor.bad_unit"])
 
         self.assertEqual(scheduled, [5.0])

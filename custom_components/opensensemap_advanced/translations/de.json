@@ -22,9 +22,46 @@
       },
       "push_config": {
         "title": "senseBox-Sensoren zuordnen",
-        "description": "Ordne dem openSenseMap-Sensor eine lokale Home Assistant-Entität zu:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nWähle die zu exportierende lokale Entität aus oder lass das Feld leer, um diesen Sensor zu überspringen:",
+        "description": "Sensor {sensor_index} von {sensor_total} – ordne diesem openSenseMap-Sensor eine lokale Home Assistant-Entität zu:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nWähle die zu exportierende lokale Entität aus oder lass das Feld leer, um diesen Sensor zu überspringen:",
         "data": {
           "entity_id": "Lokale Entität"
+        }
+      },
+      "push_test": {
+        "title": "Test-Upload senden",
+        "description": "Überprüfe deine zugeordneten Sensoren unten. Du kannst jetzt einen Live-Test-Upload senden und die Werte auf [openSenseMap]({station_url}) prüfen, bevor du fortfährst:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Test-Upload jetzt senden",
+          "push_remap": "Sensoren neu zuordnen",
+          "push_edit_api_key": "API-Key ändern",
+          "push_continue": "Ohne Test fortfahren"
+        }
+      },
+      "push_test_ok": {
+        "title": "Test-Upload erfolgreich",
+        "description": "{uploaded_count} Messwert(e) erfolgreich an openSenseMap hochgeladen! Prüfe deine Station auf [openSenseMap]({station_url}), um die Live-Werte zu kontrollieren:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Fortfahren",
+          "push_test_send": "Test-Upload erneut senden",
+          "push_remap": "Sensoren neu zuordnen",
+          "push_edit_api_key": "API-Key ändern"
+        }
+      },
+      "push_test_failed": {
+        "title": "Test-Upload fehlgeschlagen",
+        "description": "Der Test-Upload an [openSenseMap]({station_url}) ist fehlgeschlagen ({error_detail}). Überprüfe deinen API-Key oder deine Sensorzuordnungen und versuche es erneut:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Test-Upload erneut versuchen",
+          "push_edit_api_key": "API-Key ändern",
+          "push_remap": "Sensoren neu zuordnen",
+          "push_continue": "Trotzdem fortfahren"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Push-API-Key ändern",
+        "description": "Gib den aktualisierten API-Key aus deinem openSenseMap-Profil ein. Deine Sensorzuordnungen bleiben erhalten.",
+        "data": {
+          "api_key": "openSenseMap API-Key"
         }
       },
       "pull_config": {
@@ -80,9 +117,46 @@
       },
       "push_config": {
         "title": "senseBox-Sensoren zuordnen",
-        "description": "Ordne dem openSenseMap-Sensor eine lokale Home Assistant-Entität zu:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nWähle die zu exportierende lokale Entität aus oder lass das Feld leer, um diesen Sensor zu überspringen:",
+        "description": "Sensor {sensor_index} von {sensor_total} – ordne diesem openSenseMap-Sensor eine lokale Home Assistant-Entität zu:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nWähle die zu exportierende lokale Entität aus oder lass das Feld leer, um diesen Sensor zu überspringen:",
         "data": {
           "entity_id": "Lokale Entität"
+        }
+      },
+      "push_test": {
+        "title": "Test-Upload senden",
+        "description": "Überprüfe deine zugeordneten Sensoren unten. Du kannst jetzt einen Live-Test-Upload senden und die Werte auf [openSenseMap]({station_url}) prüfen, bevor du fortfährst:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Test-Upload jetzt senden",
+          "push_remap": "Sensoren neu zuordnen",
+          "push_edit_api_key": "API-Key ändern",
+          "push_continue": "Ohne Test fortfahren"
+        }
+      },
+      "push_test_ok": {
+        "title": "Test-Upload erfolgreich",
+        "description": "{uploaded_count} Messwert(e) erfolgreich an openSenseMap hochgeladen! Prüfe deine Station auf [openSenseMap]({station_url}), um die Live-Werte zu kontrollieren:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Fortfahren",
+          "push_test_send": "Test-Upload erneut senden",
+          "push_remap": "Sensoren neu zuordnen",
+          "push_edit_api_key": "API-Key ändern"
+        }
+      },
+      "push_test_failed": {
+        "title": "Test-Upload fehlgeschlagen",
+        "description": "Der Test-Upload an [openSenseMap]({station_url}) ist fehlgeschlagen ({error_detail}). Überprüfe deinen API-Key oder deine Sensorzuordnungen und versuche es erneut:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Test-Upload erneut versuchen",
+          "push_edit_api_key": "API-Key ändern",
+          "push_remap": "Sensoren neu zuordnen",
+          "push_continue": "Trotzdem fortfahren"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Push-API-Key ändern",
+        "description": "Gib den aktualisierten API-Key aus deinem openSenseMap-Profil ein. Deine Sensorzuordnungen bleiben erhalten.",
+        "data": {
+          "api_key": "openSenseMap API-Key"
         }
       }
     },

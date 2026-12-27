@@ -22,9 +22,46 @@
       },
       "push_config": {
         "title": "Przypisz czujniki senseBox",
-        "description": "Przypisz lokalną encję Home Assistant do czujnika openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nWybierz lokalną encję do eksportu lub pozostaw puste, aby pominąć:",
+        "description": "Czujnik {sensor_index} z {sensor_total} — przypisz lokalną encję Home Assistant do tego czujnika openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nWybierz lokalną encję do eksportu lub pozostaw puste, aby pominąć:",
         "data": {
           "entity_id": "Lokalna encja"
+        }
+      },
+      "push_test": {
+        "title": "Przetestuj wysyłanie Push",
+        "description": "Sprawdź przypisane czujniki poniżej. Możesz teraz wysłać testowe pomiary na żywo i zweryfikować wartości na [openSenseMap]({station_url}), zanim przejdziesz dalej:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Wyślij testowe pomiary teraz",
+          "push_remap": "Przypisz czujniki ponownie",
+          "push_edit_api_key": "Zmień klucz API",
+          "push_continue": "Kontynuuj bez testu"
+        }
+      },
+      "push_test_ok": {
+        "title": "Testowe wysyłanie powiodło się",
+        "description": "Pomyślnie przesłano {uploaded_count} pomiar(ów) do openSenseMap! Sprawdź swoją stację na [openSenseMap]({station_url}), aby zweryfikować odczyty na żywo:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Kontynuuj",
+          "push_test_send": "Wyślij test ponownie",
+          "push_remap": "Przypisz czujniki ponownie",
+          "push_edit_api_key": "Zmień klucz API"
+        }
+      },
+      "push_test_failed": {
+        "title": "Testowe wysyłanie nie powiodło się",
+        "description": "Testowe wysyłanie do [openSenseMap]({station_url}) nie powiodło się ({error_detail}). Sprawdź klucz API lub przypisania czujników i spróbuj ponownie:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Ponów testowe wysyłanie",
+          "push_edit_api_key": "Zmień klucz API",
+          "push_remap": "Przypisz czujniki ponownie",
+          "push_continue": "Kontynuuj mimo to"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Zmień klucz API dla trybu Push",
+        "description": "Wpisz zaktualizowany klucz API ze swojego profilu openSenseMap. Przypisane czujniki zostaną zachowane.",
+        "data": {
+          "api_key": "Klucz API openSenseMap"
         }
       },
       "pull_config": {
@@ -80,9 +117,46 @@
       },
       "push_config": {
         "title": "Przypisz czujniki senseBox",
-        "description": "Przypisz lokalną encję Home Assistant do czujnika openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nWybierz lokalną encję do eksportu lub pozostaw puste, aby pominąć:",
+        "description": "Czujnik {sensor_index} z {sensor_total} — przypisz lokalną encję Home Assistant do tego czujnika openSenseMap:\n\n**{sensor_name}** ({sensor_type}) [{sensor_unit}]\n\nWybierz lokalną encję do eksportu lub pozostaw puste, aby pominąć:",
         "data": {
           "entity_id": "Lokalna encja"
+        }
+      },
+      "push_test": {
+        "title": "Przetestuj wysyłanie Push",
+        "description": "Sprawdź przypisane czujniki poniżej. Możesz teraz wysłać testowe pomiary na żywo i zweryfikować wartości na [openSenseMap]({station_url}), zanim przejdziesz dalej:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Wyślij testowe pomiary teraz",
+          "push_remap": "Przypisz czujniki ponownie",
+          "push_edit_api_key": "Zmień klucz API",
+          "push_continue": "Kontynuuj bez testu"
+        }
+      },
+      "push_test_ok": {
+        "title": "Testowe wysyłanie powiodło się",
+        "description": "Pomyślnie przesłano {uploaded_count} pomiar(ów) do openSenseMap! Sprawdź swoją stację na [openSenseMap]({station_url}), aby zweryfikować odczyty na żywo:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_continue": "Kontynuuj",
+          "push_test_send": "Wyślij test ponownie",
+          "push_remap": "Przypisz czujniki ponownie",
+          "push_edit_api_key": "Zmień klucz API"
+        }
+      },
+      "push_test_failed": {
+        "title": "Testowe wysyłanie nie powiodło się",
+        "description": "Testowe wysyłanie do [openSenseMap]({station_url}) nie powiodło się ({error_detail}). Sprawdź klucz API lub przypisania czujników i spróbuj ponownie:\n\n{mapping_summary}",
+        "menu_options": {
+          "push_test_send": "Ponów testowe wysyłanie",
+          "push_edit_api_key": "Zmień klucz API",
+          "push_remap": "Przypisz czujniki ponownie",
+          "push_continue": "Kontynuuj mimo to"
+        }
+      },
+      "push_edit_api_key": {
+        "title": "Zmień klucz API dla trybu Push",
+        "description": "Wpisz zaktualizowany klucz API ze swojego profilu openSenseMap. Przypisane czujniki zostaną zachowane.",
+        "data": {
+          "api_key": "Klucz API openSenseMap"
         }
       }
     },

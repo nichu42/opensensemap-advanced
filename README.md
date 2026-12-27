@@ -84,7 +84,7 @@ If you want to upload local Home Assistant sensor measurements to openSenseMap:
    * **Pull Mode (Monitor):** Periodically fetch data from openSenseMap.
    * **Push Mode (Exporter):** Upload local entity states to openSenseMap.
 5. Follow the wizard steps:
-   * If **Push Mode** is enabled: Enter your API Key, then map each of your openSenseMap sensors to local Home Assistant entities using the dropdown selectors.
+   * If **Push Mode** is enabled: Enter your API Key, map each of your openSenseMap sensors to local Home Assistant entities using the searchable dropdown selectors, and optionally send a live **Test Push** to verify your readings on openSenseMap before finishing.
    * If **Pull Mode** is enabled: Configure your update interval, cached state fallback, and (if the station has PM2.5/PM10 sensors) AQI preferences.
 
 ### Options Reference
